@@ -159,3 +159,55 @@ Decisões de implementação, para conferência:
   altura maximiza a menor delas. Setup que não cabe nem sozinho aparece com folga própria
   negativa e impede a faixa.
 - **Cálculo sob demanda** (botão), não a cada tecla: leva ≈ 3 s com 8 setups.
+
+## Setups em conjunto — C5 (branch feature/sc-c5-saidas)
+
+Respostas do usuário: projeto novo; caso "banco 2 (O2)"; aba CONJUNTO; projeto com nome do
+PDF. Decisões de implementação, para conferência:
+
+- A altura única vai arredondada a 0,1 mm para o campo de altura do projeto.
+- A aba CONJUNTO guarda os valores do momento em que o conjunto foi levado ao layout (não
+  recalcula se os casos forem editados depois).
+- Caso a partir de O2 e tensionamento para banco duplo não se combinam (erro no caso).
+- Correção na exportação: banco duplo só nos casos com R2 (era em todos com o switch
+  ligado, o que recusava projetos mistos).
+- Nenhum caso pode se chamar CONJUNTO num projeto que veio de um conjunto (nome da aba).
+
+### Correção pós-teste — folga em mm na altura única (tubo horizontal)
+
+Pedido do usuário: ver em mm quanto sobra de rosca/curso na altura única. **Só
+apresentação; o critério da altura não mudou** (continua a folga relativa, P19).
+
+- Tabela da altura (só horizontal): "g 0 % / 3 % (mm)", "folga da porca (mm)" =
+  min(g − g_min, g_max − g) e "folga em x (mm)" = min(x, x_max − x), a menor entre 0 % e
+  3 %, com a tensão que limita entre parênteses (ex.: "21,0 (3 %)"); a coluna de critério
+  passou a "folga relativa" (1 = meio do curso, 0 = no limite; em mm, relativa × 60 no g e
+  relativa × x_max/2 no x). 45° sem mudança.
+- Mesmas colunas na aba CONJUNTO do .xlsx (g 0 %, g 3 %, folga da porca e tensão, folga em
+  x e tensão) antes da folga relativa; no 45° a coluna da folga passa a dizer "(mm)".
+- Os valores em mm são os da altura única exata (não arredondada a 0,1 mm).
+
+### Correção pós-teste — polia da máquina e rpm do motor por linha (C3)
+
+Pedido do usuário: a polia da máquina e o rpm do motor passam a ser escolhidos em cada
+linha da tabela; o formulário fica só com a correia comum.
+
+- Linha sem valor próprio: polia da máquina 355 (1º valor de `transmissao.csv`) e rpm do
+  motor do PDF ("PDF (1.200)" na lista). rpm só da lista WEG 60 Hz; polia da máquina livre
+  (> 0), como antes.
+- Par com um motor: o valor vale para as duas linhas (como a polia do motor).
+- PDF sem rpm: não é mais erro do formulário; cada linha mostra "rpm do motor não lido no
+  PDF: escolha na linha" e não gera setup até escolher.
+- A polia automática do motor é refeita com a polia da máquina e o rpm da linha.
+- Aba CONJUNTO: colunas "polia máquina" e "rpm motor" por setup; o bloco de parâmetros
+  mostra os padrões.
+
+### Correção pós-teste — aba Layout e biblioteca
+
+- **Layout:** a lista "Setups (biblioteca)" saiu de entre os casos e o "Caso ativo" e foi
+  para baixo do formulário (antes de "Carcaças"). "+ novo caso" não leva mais o formulário
+  para baixo de todos os setups.
+- **Limpar biblioteca** (aba Setups, pedido do usuário): apaga todos os setups da
+  biblioteca deste navegador para recomeçar outro projeto, após confirmação que lembra de
+  salvar o .json antes. Os casos já criados guardam a sua cópia do setup e ficam como estão
+  (aparecem com o aviso de setup fora da biblioteca, como ao abrir em outro computador).

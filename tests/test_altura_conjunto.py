@@ -170,6 +170,23 @@ def test_api_altura_horizontal(ctx, setups) -> None:
     )
     assert r["ok"] and r["unidade_folga"] == "relativa" and len(r["setups"]) == 7
     assert all(x["folga"] >= r["folga_minima"] - 1e-9 for x in r["setups"])
+    # folgas em mm na altura única (só apresentação; a altura segue a folga relativa)
+    s = {x["nome"]: x["detalhe_mm"] for x in r["setups"]}
+    d = s["C1A+C2A"]
+    assert d["g"] == [pytest.approx(128.0, abs=0.1), pytest.approx(51.0, abs=0.1)]
+    assert d["folga_porca"] == pytest.approx(21.0, abs=0.1) and d["tensao_porca"] == "3 %"
+    assert d["folga_x"] == pytest.approx(89.2, abs=0.1) and d["tensao_x"] == "3 %"
+    assert d["meio_curso_g"] == pytest.approx(60.0)
+    for x in r["setups"]:
+        dm = x["detalhe_mm"]
+        # folga relativa × meio curso ≈ menor folga em mm (g ou x)
+        rel_mm = min(dm["folga_porca"] / dm["meio_curso_g"], dm["folga_x"] / dm["meio_curso_x"])
+        assert rel_mm == pytest.approx(x["folga"], abs=1e-3)
+
+
+def test_api_altura_45_sem_detalhe_mm(ctx, setups) -> None:
+    r = api.altura_conjunto(ctx, {"metodo": "45", "setups": setups})
+    assert all(x["detalhe_mm"] is None for x in r["setups"])
 
 
 @pytest.mark.parametrize(

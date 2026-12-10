@@ -150,6 +150,9 @@ Respostas do usuário às perguntas abaixo e um **PDF de exemplo** no repositór
 - Testes: `tests/test_conjunto.py` (núcleo, tabela de potências, API) e o fluxo no
   navegador em `tests/test_conjunto_web.py`.
 
+- Correção pós-teste: polia da máquina (vazio = 355) e rpm do motor (padrão = do PDF)
+  por linha, como a polia do motor; o formulário fica só com a correia comum.
+
 ### C4: Altura única do conjunto — feita
 - `tensorcad/altura_conjunto.py` (núcleo puro): para os setups e o método, procura a altura
   comum que **maximiza a menor folga entre todos** (o mesmo critério de cada caso, aplicado
@@ -174,11 +177,37 @@ Respostas do usuário às perguntas abaixo e um **PDF de exemplo** no repositór
 - Exemplo (PDF sintético, L 5000): 45° → melhor H = 1.616,4, o par C1A+C2A não cabe nem
   sozinho (−12,75 mm, curso entre os arcos); sem ele, altura única com folga > 0.
   Horizontal (tubo 1500) → altura 1.574,9, faixa 1.511,4 a 1.597,5.
+- Correção pós-teste (só apresentação): no horizontal a tabela mostra também, na altura
+  única, g a 0 % / 3 % (mm), a **folga da porca** min(g − g_min, g_max − g) e a **folga em
+  x** min(x, x_max − x) em mm, com a tensão que limita (ex.: C1A+C2A: g 128,0 / 51,0, porca
+  21,0 (3 %), x 89,2 (3 %)); a folga relativa (critério) fica ao lado, com dica de
+  conversão (× 60 mm no g, × x_max/2 no x). As mesmas colunas vão para a aba CONJUNTO.
 
-### C5: Saídas
-Cada setup do conjunto vira um caso salvo individualmente, com todas as medidas, numa
-biblioteca completa referente ao PDF (arquivo próprio). O conjunto pode ser levado para a
-aba de layout com a altura única informada e entra no `.xlsx` com uma tabela-resumo.
+### C5: Saídas — feita
+Respostas do usuário: **projeto novo**, caso **"banco 2 (O2)"**, aba **CONJUNTO** no
+`.xlsx` e projeto com o **nome do PDF**. A biblioteca do PDF continua a da C3 ("salvar
+biblioteca do conjunto .json").
+- **"levar para o layout (projeto novo)"** (seção da altura única, depois do cálculo): cria
+  um projeto chamado `<diagrama>_<observação>` com um caso por setup marcado (fora os sem
+  chapa), já com motor, carcaça, setup (sufixo e R travados), R2 no par com um motor e a
+  altura única em H (45°) ou na altura do tubo (horizontal, com o comprimento e o
+  "invertido" usados). O layout do projeto é o método escolhido. Se o projeto aberto tem
+  casos preenchidos, pede confirmação antes de substituir. Vai para a aba Layout.
+- **Caso a partir de O2** (motor sozinho no banco 2): campo `centro` do caso ("O1" padrão,
+  "O2"). O cálculo (45° e horizontal) usa o piso/laje 540 mais abaixo, o desenho marca o
+  centro como O2 e o formulário mostra o aviso "Banco 2 (motor sozinho): R a partir de O2".
+  Não combina com o tensionamento para banco duplo (erro). Fica no `.json` e no `.xlsx`
+  (título da aba do caso e `_entradas`).
+- **Exportação:** com o switch de banco duplo do projeto ligado, só os casos com R2 são
+  banco duplo (mesma regra da tela; antes a exportação exigia R2 em todos).
+- **Aba CONJUNTO** (logo depois de PROJETO), quando o projeto veio de um conjunto: PDF
+  (arquivo, cliente, diagrama, observação, data, Hz / polos), parâmetros comuns, método,
+  altura única, folga mínima, faixa e uma linha por setup: caso, passagens, modelo, banco,
+  RPM exigida, kW, carcaça, motor, polia, rpm da máquina, desvio %, correias, R e R2, folga
+  na altura única e limitante; por fim os que ficaram fora do cálculo. Os valores são os do
+  momento em que o conjunto foi levado para o layout.
+- Testes: `tests/test_conjunto_saidas.py` e o fluxo no navegador em
+  `tests/test_conjunto_web.py`.
 
 ### C6: Tutorial
 Etapas novas do tutorial para o botão "importar conjunto" e a tela do conjunto (sempre só

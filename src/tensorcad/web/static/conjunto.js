@@ -9,8 +9,9 @@
 const Conjunto = (() => {
   let leitura = null; // último resultado de /api/ler_pdf
   let resultado = null; // último resultado de /api/conjunto
-  let ajustes = {}; // {indice: {correia, polia_motor}}
+  let ajustes = {}; // {indice: {correia, polia_motor, polia_maquina, rpm_motor}}
   let polias = [];
+  let rpms = []; // rpm do motor (WEG 60 Hz)
   let desmarcados = new Set();
   let altura = null; // último resultado de /api/altura_conjunto // setups fora da gravação, pela 1ª linha (indices[0])
   let timer = null;
@@ -101,6 +102,53 @@ const Conjunto = (() => {
       }
       agendar();
     });
+    return sel;
+  }
+
+  // polia da máquina e rpm do motor: por linha; no par com um motor valem para as duas
+  function ajustar(ln, s, campo, v) {
+    for (const i of s ? s.indices : [ln.indice]) ajustes[i] = { ...(ajustes[i] || {}), [campo]: v };
+    agendar();
+  }
+
+  const doSetup = (ln, s, campo) =>
+    (s ? s.indices : [ln.indice]).map((i) => ajustes[i]?.[campo]).find((v) => v != null) ?? null;
+
+  function campoPoliaMaquina(ln, s) {
+    const inp = document.createElement("input");
+    inp.inputMode = "decimal";
+    inp.dataset.indice = ln.indice;
+    inp.dataset.campo = "polia_maquina";
+    inp.setAttribute("aria-label", `polia da máquina, ${ln.passagem}`);
+    const propria = doSetup(ln, s, "polia_maquina");
+    inp.value = propria ? String(propria) : "";
+    inp.placeholder = s && s.polia_maquina ? fmt(s.polia_maquina, 0) : "355";
+    inp.addEventListener("change", () => {
+      const v = numero(inp.value);
+      ajustar(ln, s, "polia_maquina", Number.isFinite(v) && v > 0 ? v : null);
+    });
+    return inp;
+  }
+
+  function seletorRpm(ln, s) {
+    const sel = document.createElement("select");
+    sel.dataset.indice = ln.indice;
+    sel.dataset.campo = "rpm_motor";
+    sel.setAttribute("aria-label", `rpm do motor, ${ln.passagem}`);
+    const pdf = leitura && leitura.cabecalho.rpm_sincrona;
+    const auto = document.createElement("option");
+    auto.value = "";
+    auto.textContent = pdf ? `PDF (${fmt(pdf, 0)})` : "escolha";
+    sel.append(auto);
+    for (const r of rpms) {
+      const op = document.createElement("option");
+      op.value = String(r);
+      op.textContent = fmt(r, 0);
+      sel.append(op);
+    }
+    const escolhido = doSetup(ln, s, "rpm_motor");
+    sel.value = escolhido ? String(escolhido) : "";
+    sel.addEventListener("change", () => ajustar(ln, s, "rpm_motor", sel.value ? Number(sel.value) : null));
     return sel;
   }
 
@@ -195,6 +243,8 @@ const Conjunto = (() => {
       const st = s && s.setup ? `${s.setup.nome}${s.setup.sufixo}` : s ? s.nome : "—";
       celula(tr, st);
       celula(tr, s && s.carcaca ? s.carcaca : "—");
+      celula(tr, s ? campoPoliaMaquina(ln, s) : "—");
+      celula(tr, s ? seletorRpm(ln, s) : "—");
       celula(tr, s ? seletorPolia(ln, s) : "—");
       const td = celula(
         tr,
@@ -224,6 +274,7 @@ const Conjunto = (() => {
     const marcados = resultado ? resultado.setups.filter((s) => s.setup && marcado(s)) : [];
     sec.hidden = !resultado;
     $("btn-conjunto-altura").disabled = !marcados.length;
+    $("btn-conjunto-layout").disabled = !(altura && altura.altura != null);
     for (const el of sec.querySelectorAll(".so-conj-horizontal")) el.hidden = metodo() !== "horizontal";
     const msg = $("conjunto-altura-msg");
     const tab = $("conjunto-altura-tabela");
@@ -254,12 +305,52 @@ const Conjunto = (() => {
     msg.textContent = txt;
     msg.classList.add(altura.ok ? "ok" : "falha");
     tab.hidden = !altura.setups.length;
+    // cabeçalho por método: no horizontal, as folgas em mm (porca e curso no tubo)
+    const cab = tab.tHead.rows[0];
+    cab.replaceChildren();
+    const th = (t, num = true) => {
+      const el = document.createElement("th");
+      el.textContent = t;
+      if (num) el.className = "num";
+      cab.append(el);
+    };
+    th("Setup", false);
+    th("Banco", false);
+    th("Motor", false);
+    if (mm) {
+      th("Folga no conjunto");
+    } else {
+      th("g 0 % / 3 % (mm)");
+      th("folga da porca (mm)");
+      th("folga em x (mm)");
+      th("folga relativa");
+    }
+    th("Altura própria");
+    th(mm ? "Folga própria" : "folga relativa própria");
+    const dicaH = $("conjunto-altura-dica-h");
+    const ref = altura.setups.find((x) => x.detalhe_mm);
+    dicaH.hidden = mm;
+    dicaH.textContent = mm
+      ? ""
+      : "Folga da porca = min(g − g_min, g_max − g); folga em x = min(x, x_max − x); entre parênteses, a tensão que limita. " +
+        "Folga relativa (critério da altura, P19): 1 = meio do curso, 0 = no limite; em mm, relativa × " +
+        `${ref ? fmt(ref.detalhe_mm.meio_curso_g, 0) : "60"} mm no g e relativa × x_max/2 no x.`;
+    const comTensao = (v, t) => (v == null ? "—" : `${fmt(v, 1)} (${t})`);
     for (const x of altura.setups) {
       const tr = document.createElement("tr");
       if (x.limitante) tr.classList.add("limitante");
       celula(tr, x.nome);
       celula(tr, POSICAO[x.posicao] || x.posicao);
       celula(tr, x.motor_id || "—");
+      if (!mm) {
+        const d = x.detalhe_mm;
+        celula(tr, d ? d.g.map((g) => (g == null ? "—" : fmt(g, 1))).join(" / ") : "—", "num");
+        const tg = celula(tr, d ? comTensao(d.folga_porca, d.tensao_porca) : "—", "num");
+        if (d && d.folga_porca != null && d.folga_porca < 0) tg.classList.add("desvio-neg");
+        const tx = celula(tr, d ? comTensao(d.folga_x, d.tensao_x) : "—", "num");
+        if (d && d.folga_x != null && d.folga_x < 0) tx.classList.add("desvio-neg");
+        if (d) tx.title = `x 0 % / 3 %: ${d.x.map((v) => (v == null ? "—" : fmt(v, 1))).join(" / ")} mm; x_max ${fmt(d.x_max, 1)} mm`;
+      }
       const td = celula(tr, fol(x.folga), "num");
       if (x.folga == null || x.folga < 0) td.classList.add("desvio-neg");
       celula(tr, x.altura_propria == null ? "—" : `${fmt(x.altura_propria, 1)} mm`, "num");
@@ -312,6 +403,100 @@ const Conjunto = (() => {
     renderAltura();
   }
 
+  // C5: projeto novo no Layout com um caso por setup e a altura única
+  const r2 = (x) => (x == null ? "" : String(Math.round(x * 100) / 100));
+  function nomeDoConjunto() {
+    const c = leitura.cabecalho;
+    return [c.diagrama, c.observacao].filter(Boolean).join("_").replace(/[^\w\-. ]+/g, "-") || "CONJUNTO";
+  }
+
+  function levarParaLayout() {
+    if (!altura || altura.altura == null || !resultado) return;
+    const porNome = new Map(
+      resultado.setups.filter((s) => s.setup && marcado(s)).map((s) => [`${s.setup.nome}${s.setup.sufixo}`, s]),
+    );
+    const biblioteca = Setups.lista();
+    const casos = [];
+    const linhas = [];
+    for (const x of altura.setups) {
+      const s = porNome.get(x.nome);
+      if (!s) continue;
+      const st = s.setup;
+      const daBib = biblioteca.find((b) => `${b.nome}${b.sufixo}` === x.nome);
+      const duplo = s.posicao === "duplo" && st.banco2;
+      const caso = {
+        caso_id: x.nome,
+        carcaca: (s.carcaca || "").match(/^\d+/)?.[0] || "",
+        motor_id: x.motor_id,
+        R_min: r2(st.R_min),
+        R_max: r2(st.R_max),
+        R2_min: duplo ? r2(st.banco2.R2_min) : "",
+        R2_max: duplo ? r2(st.banco2.R2_max) : "",
+        setup: JSON.parse(JSON.stringify(daBib || st)),
+        centro: s.posicao === "banco2" ? "O2" : "O1",
+      };
+      casos.push(caso);
+      linhas.push({
+        caso_id: x.nome,
+        passagens: s.passagens,
+        modelo: s.modelo,
+        posicao: s.posicao,
+        rpm_exigida: s.rpm_exigida,
+        potencia_kw: s.potencia_kw,
+        carcaca: s.carcaca,
+        motor_id: x.motor_id,
+        polia_maquina: s.polia_maquina,
+        rpm_motor: s.rpm_motor,
+        polia_motor: s.polia_motor,
+        rpm_maquina: s.rpm_maquina,
+        desvio: s.desvio,
+        correia: s.correia,
+        correia_banco2: s.correia_banco2,
+        R_min: st.R_min,
+        R_max: st.R_max,
+        R2_min: duplo ? st.banco2.R2_min : null,
+        R2_max: duplo ? st.banco2.R2_max : null,
+        folga: x.folga,
+        limitante: x.limitante,
+        ...(x.detalhe_mm
+          ? {
+              g_0: x.detalhe_mm.g[0],
+              g_3: x.detalhe_mm.g[1],
+              folga_porca: x.detalhe_mm.folga_porca,
+              tensao_porca: x.detalhe_mm.tensao_porca,
+              folga_x: x.detalhe_mm.folga_x,
+              tensao_x: x.detalhe_mm.tensao_x,
+            }
+          : {}),
+      });
+    }
+    if (!casos.length) return;
+    const horizontal = altura.metodo === "horizontal";
+    const ok = Projeto.deConjunto({
+      nome: nomeDoConjunto(),
+      layout: horizontal ? "horizontal" : "inclinado_45",
+      altura: Math.round(altura.altura * 10) / 10,
+      comprimento_tubo: horizontal ? $("conjunto-comprimento").value.trim() : "",
+      invertido: horizontal && $("conjunto-invertido").checked,
+      casos,
+      conjunto: {
+        nome_arquivo: leitura.nome_arquivo,
+        cabecalho: leitura.cabecalho,
+        parametros: resultado.parametros,
+        metodo: altura.metodo,
+        altura: altura.altura,
+        faixas: altura.faixas,
+        folga_minima: altura.folga_minima,
+        mensagem: altura.mensagem,
+        setups: linhas,
+        excluidos: altura.excluidos,
+      },
+    });
+    if (!ok) return;
+    fechar();
+    Setups.mostrarAba("layout");
+  }
+
   function marcar(erros) {
     for (const div of document.querySelectorAll("#conjunto-parametros .campo")) {
       const msg = erros[div.dataset.campo];
@@ -332,8 +517,6 @@ const Conjunto = (() => {
       linhas: leitura.linhas,
       cabecalho: leitura.cabecalho,
       correia: $("conjunto-correia").value.trim(),
-      polia_maquina: $("conjunto-polia-maquina").value.trim(),
-      rpm_motor: $("conjunto-rpm").value.trim() || null,
       ajustes,
     };
     if (!corpo.correia) {
@@ -374,7 +557,6 @@ const Conjunto = (() => {
         method: "POST",
         body: JSON.stringify({ nome: arq.name, pdf_base64: pdf }),
       });
-      $("conjunto-rpm").value = leitura.cabecalho.rpm_sincrona ? String(leitura.cabecalho.rpm_sincrona) : "";
     } catch (e) {
       leitura = null;
       erro(e.campos && e.campos.pdf ? `${arq.name}: ${e.campos.pdf}` : `${arq.name}: ${e.message}`);
@@ -412,9 +594,7 @@ const Conjunto = (() => {
       ev.target.value = "";
       if (arq) lerArquivo(arq);
     });
-    for (const id of ["conjunto-correia", "conjunto-polia-maquina", "conjunto-rpm"]) {
-      $(id).addEventListener("input", agendar);
-    }
+    $("conjunto-correia").addEventListener("input", agendar);
     $("conjunto-todos").addEventListener("change", (ev) => {
       desmarcados = new Set();
       altura = null;
@@ -422,6 +602,7 @@ const Conjunto = (() => {
       render();
     });
     $("conjunto-altura-form").addEventListener("submit", calcularAltura);
+    $("btn-conjunto-layout").addEventListener("click", levarParaLayout);
     for (const el of document.querySelectorAll("input[name='conjunto-metodo'], #conjunto-invertido, #conjunto-comprimento")) {
       el.addEventListener(el.type === "radio" || el.type === "checkbox" ? "change" : "input", () => {
         altura = null;
@@ -437,9 +618,12 @@ const Conjunto = (() => {
       if (ev.key === "Escape" && aberto()) fechar();
     });
     try {
-      polias = (await obter("/api/transmissao")).polia_motor || [];
+      const t = await obter("/api/transmissao");
+      polias = t.polia_motor || [];
+      rpms = t.rpm_motor || [];
     } catch (_e) {
       polias = [];
+      rpms = [];
     }
     render();
   }

@@ -49,6 +49,7 @@
         <button type="button" id="btn-biblioteca-salvar" class="botao-mini">salvar biblioteca .json</button>
         <button type="button" id="btn-biblioteca-abrir" class="botao-mini">abrir biblioteca…</button>
         <input type="file" id="arquivo-biblioteca" accept=".json,application/json" hidden>
+        <button type="button" id="btn-biblioteca-limpar" class="botao-mini perigo" title="Apagar todos os setups da biblioteca deste navegador para recomeçar outro projeto (os casos já criados ficam)">limpar biblioteca</button>
       </div>
       <button type="button" id="btn-conjunto" class="botao-importar" title="Ler o PDF da Tabela de Raiação e montar os setups de todos os motores de uma vez">📄 importar conjunto (PDF)…</button>
     </aside>
@@ -146,23 +147,11 @@
           <p class="erro-campo"></p>
           <p class="dica">Banco 2 (1ª linha do par MDDQ/MDDZ): correia + 1000.</p>
         </div>
-        <div class="campo" data-campo="polia_maquina">
-          <label for="conjunto-polia-maquina">Polia da máquina Ø (mm)</label>
-          <input id="conjunto-polia-maquina" inputmode="decimal" value="355">
-          <p class="erro-campo"></p>
-          <p class="dica">355 padrão; altere para máquina fora do padrão.</p>
-        </div>
-        <div class="campo" data-campo="rpm_motor">
-          <label for="conjunto-rpm">rpm do motor</label>
-          <input id="conjunto-rpm" inputmode="decimal">
-          <p class="erro-campo"></p>
-          <p class="dica">Do PDF (Hz / polos, síncrona).</p>
-        </div>
       </form>
       <div class="tabela-rolagem">
         <table id="conjunto-linhas" class="tabela tabela-conjunto">
           <thead>
-            <tr><th class="sel"><input type="checkbox" id="conjunto-todos" checked aria-label="selecionar todos os setups"></th><th class="num">#</th><th>Modelo</th><th>Passagem</th><th class="num">RPM exigida</th><th class="num">Motor (kW)</th><th>Banco</th><th>Setup</th><th>Carcaça</th><th>Polia motor</th><th class="num">RPM máquina</th><th>Correia</th><th class="num">R<sub>min</sub> / R<sub>max</sub></th><th>Observação</th></tr>
+            <tr><th class="sel"><input type="checkbox" id="conjunto-todos" checked aria-label="selecionar todos os setups"></th><th class="num">#</th><th>Modelo</th><th>Passagem</th><th class="num">RPM exigida</th><th class="num">Motor (kW)</th><th>Banco</th><th>Setup</th><th>Carcaça</th><th>Polia máquina</th><th>rpm motor</th><th>Polia motor</th><th class="num">RPM máquina</th><th>Correia</th><th class="num">R<sub>min</sub> / R<sub>max</sub></th><th>Observação</th></tr>
           </thead>
           <tbody></tbody>
         </table>
@@ -172,7 +161,7 @@
         <button type="button" id="btn-conjunto-salvar" class="botao-mini" disabled title="Salvar os setups marcados deste PDF num arquivo de biblioteca">salvar biblioteca do conjunto .json</button>
         <span id="conjunto-resumo" class="dica"></span>
       </div>
-      <p class="dica">Marque as linhas que viram setup (par duplo com um motor marca as duas). Lidos do PDF: modelo, passagem, RPM exigida da máquina e potência do motor; o resto da tabela é ignorado. MDDQ e MDDZ são banco duplo; MDDY e MDDP, banco simples. Valor numa célula que cobre duas linhas vale para as duas (marcado como "mesclado"). Polia: a menor com rpm da máquina ≥ 98 % da exigida (troque por linha). Par duplo com um motor (kW mesclado) vira um setup com banco 2; com dois motores, um setup por linha e a 1ª linha fica com a correia + 1000.</p>
+      <p class="dica">Marque as linhas que viram setup (par duplo com um motor marca as duas). Lidos do PDF: modelo, passagem, RPM exigida da máquina e potência do motor; o resto da tabela é ignorado. MDDQ e MDDZ são banco duplo; MDDY e MDDP, banco simples. Valor numa célula que cobre duas linhas vale para as duas (marcado como "mesclado"). Polia do motor: a menor com rpm da máquina ≥ 98 % da exigida. Polia da máquina (vazio = 355), rpm do motor (padrão = o do PDF) e polia do motor são trocados por linha; no par com um motor valem para as duas. Par duplo com um motor (kW mesclado) vira um setup com banco 2; com dois motores, um setup por linha e a 1ª linha fica com a correia + 1000.</p>
       <section id="conjunto-altura" class="conjunto-altura" aria-label="Altura única do conjunto" hidden>
         <h3>Altura única do conjunto</h3>
         <form id="conjunto-altura-form" class="linha-parametros" autocomplete="off" novalidate>
@@ -187,14 +176,16 @@
           </div>
           <label class="so-conj-horizontal" hidden><input type="checkbox" id="conjunto-invertido"> motor invertido</label>
           <button type="submit" id="btn-conjunto-altura" class="botao-mini principal">calcular altura única</button>
+          <button type="button" id="btn-conjunto-layout" class="botao-mini" disabled title="Criar um projeto novo no Layout com um caso por setup e a altura única">levar para o layout (projeto novo)</button>
         </form>
         <p id="conjunto-altura-msg" class="conjunto-altura-msg" role="status"></p>
         <table id="conjunto-altura-tabela" class="tabela tabela-conjunto" hidden>
           <thead>
-            <tr><th>Setup</th><th>Banco</th><th>Motor</th><th class="num">Folga no conjunto</th><th class="num">Altura própria</th><th class="num">Folga própria</th></tr>
+            <tr></tr>
           </thead>
           <tbody></tbody>
         </table>
+        <p id="conjunto-altura-dica-h" class="dica" hidden></p>
         <p class="dica">Usa os setups marcados. A altura maximiza a menor folga entre todos (mm nas ranhuras no 45°; folga relativa de g e x no horizontal, 1 = meio do curso). Motor sozinho no banco 2 conta a partir de O2. Carcaça "S/M" do catálogo usa a maior (250M, 225M). Carcaça sem chapa fica de fora. "Folga própria" negativa: o setup não cabe nem sozinho.</p>
       </section>
     </div>
@@ -260,10 +251,6 @@
         </div>
         <p class="dica">Clique num caso para voltar a ele. Todos os casos ficam na memória e são exportados juntos no .xlsx.</p>
 
-        <h2>Setups <span class="dica">(biblioteca)</span></h2>
-        <ul id="lista-setups-layout" class="lista-setups-layout" aria-label="Setups para criar casos"></ul>
-        <p class="dica">"+ caso" cria um caso neste layout com R e sufixo travados pelo setup. Crie e edite setups na aba <strong>Setups</strong>.</p>
-
         <h2>Caso ativo</h2>
         <div class="campo" data-campo="caso_id">
           <label for="caso_id">Nome do caso</label>
@@ -278,6 +265,7 @@
           <p id="aviso-setup" class="aviso-setup" hidden></p>
           <button type="button" id="btn-atualizar-setup" class="botao-mini" hidden>atualizar do setup</button>
         </div>
+        <p id="info-centro" class="info-centro" hidden>Banco 2 (motor sozinho): R_min e R_max a partir de <b>O2</b>, 540 acima de O1.</p>
         <div class="campo" data-campo="carcaca">
           <label for="carcaca">Carcaça</label>
           <select id="carcaca" name="carcaca" disabled><option>carregando…</option></select>
@@ -329,6 +317,10 @@
           <div id="dims-motor" class="dims"></div>
         </details>
       </form>
+
+      <h2>Setups <span class="dica">(biblioteca)</span></h2>
+      <ul id="lista-setups-layout" class="lista-setups-layout" aria-label="Setups para criar casos"></ul>
+      <p class="dica">"+ caso" cria um caso neste layout com R e sufixo travados pelo setup. Crie e edite setups na aba <strong>Setups</strong>.</p>
 
       <h2>Carcaças</h2>
       <ul id="lista-carcacas" class="lista-carcacas"></ul>

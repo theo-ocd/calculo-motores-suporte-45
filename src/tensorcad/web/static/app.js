@@ -250,6 +250,7 @@ function lerCampos() {
     R_max: $("R_max").value.trim(),
     cota: $("cota").value.trim() || null,
     ajustes: estado.ajustes,
+    centro: Projeto.centro(),
     banco_duplo: {
       // ligado sem nenhum R2 preenchido: calcula só o banco 1 (e pede os raios)
       ativo: $("banco-duplo").checked && Boolean($("R2_min").value.trim() || $("R2_max").value.trim()),
@@ -371,6 +372,7 @@ function camposHorizontal() {
     R_min: c.R_min,
     R_max: c.R_max,
     banco_duplo: c.banco_duplo,
+    centro: c.centro,
     altura_tubo: $("altura-tubo").value.trim() || null,
     comprimento_tubo: $("comprimento-tubo").value.trim(),
     invertido: $("motor-invertido").checked,

@@ -804,6 +804,9 @@ def test_setups_no_navegador(url: str, tmp_path: Path) -> None:
 
             # layout: caso a partir do setup, R e sufixo travados
             pg.click("#aba-layout")
+            # o caso ativo (formulário) fica acima da lista de setups
+            y_caso = pg.locator("#caso_id").bounding_box()["y"]
+            assert y_caso < pg.locator("#lista-setups-layout").bounding_box()["y"]
             pg.click("#btn-limpar")
             pg.click("#lista-setups-layout li[data-setup] button >> nth=0")
             assert pg.input_value("#caso_id") == "MDDL"
@@ -850,6 +853,19 @@ def test_setups_no_navegador(url: str, tmp_path: Path) -> None:
             pg.click("#aba-setups")
             pg.set_input_files("#arquivo-biblioteca", str(arq))
             pg.wait_for_function("document.querySelectorAll('#lista-setups li').length === 2")
+
+            # limpar a biblioteca (recomeçar outro projeto): casos ficam como estão
+            assert pg.locator("#btn-biblioteca-limpar").is_enabled()
+            pg.click("#btn-biblioteca-limpar")
+            assert pg.locator("#lista-setups li").count() == 0
+            assert pg.locator("#btn-biblioteca-limpar").is_disabled()
+            assert (
+                pg.evaluate("JSON.parse(localStorage.getItem('tensorcad.setups.v1')).setups.length")
+                == 0
+            )
+            assert any(c["setup"] for c in pg.evaluate("Projeto.serializar()")["casos"])
+            pg.click("#aba-layout")
+            assert pg.locator("#lista-setups-layout li[data-setup]").count() == 0
             assert erros == []
         finally:
             nav.close()
