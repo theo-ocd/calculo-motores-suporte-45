@@ -1,11 +1,16 @@
 "use strict";
-// tensorcad — importar conjunto (C2): botão na aba Setups abre a tela por cima, lê o PDF da
-// Tabela de Raiação no servidor (/api/ler_pdf) e mostra o que foi lido para revisão.
-// A geração dos setups (correia comum, polias, carcaças) entra na C3.
-// Usa os globais de app.js ($, obter, fmt).
+// tensorcad — importar conjunto: botão na aba Setups abre a tela por cima.
+// C2: lê o PDF da Tabela de Raiação no servidor (/api/ler_pdf) e mostra para revisão.
+// C3: correia comum + trocas por linha → setups do conjunto (/api/conjunto), gravados na
+//     biblioteca ou num arquivo próprio do conjunto.
+// Usa os globais de app.js ($, obter, fmt, numero) e Setups.
 
 const Conjunto = (() => {
   let leitura = null; // último resultado de /api/ler_pdf
+  let resultado = null; // último resultado de /api/conjunto
+  let ajustes = {}; // {indice: {correia, polia_motor}}
+  let polias = [];
+  let timer = null;
 
   const ROTULOS = [
     ["observacao", "Observação"],
@@ -13,6 +18,7 @@ const Conjunto = (() => {
     ["cliente", "Cliente"],
     ["data", "Data"],
   ];
+  const POSICAO = { simples: "simples", duplo: "duplo (1 motor)", banco1: "banco 1", banco2: "banco 2" };
 
   function abrir() {
     $("conjunto").hidden = false;
@@ -40,13 +46,76 @@ const Conjunto = (() => {
     dl.append(d);
   }
 
-  function observacao(ln) {
+  function observacaoLeitura(ln) {
     const obs = [];
     if (!ln.tem_acionamento) obs.push("sem acionamento: não gera setup");
     if (ln.rpm_mesclado && ln.kw_mesclado) obs.push("RPM e kW mesclados com a linha vizinha");
     else if (ln.rpm_mesclado) obs.push("RPM mesclada com a linha vizinha");
     else if (ln.kw_mesclado) obs.push("kW mesclado com a linha vizinha");
-    return obs.join("; ");
+    return obs;
+  }
+
+  const setupDaLinha = (indice) =>
+    resultado ? resultado.setups.find((s) => s.indices.includes(indice)) || null : null;
+
+  // correia da linha: banco 2 do par com um motor fica na 1ª linha
+  function correiaDaLinha(s, indice) {
+    if (!s) return null;
+    if (s.posicao === "duplo") return indice === s.indices[0] ? s.correia_banco2 : s.correia;
+    return s.correia;
+  }
+
+  function celula(tr, conteudo, cls = "") {
+    const td = document.createElement("td");
+    if (conteudo instanceof Node) td.append(conteudo);
+    else td.textContent = conteudo;
+    if (cls) td.className = cls;
+    tr.append(td);
+    return td;
+  }
+
+  function seletorPolia(ln, s) {
+    const sel = document.createElement("select");
+    sel.dataset.indice = ln.indice;
+    sel.setAttribute("aria-label", `polia do motor, ${ln.passagem}`);
+    const auto = document.createElement("option");
+    auto.value = "";
+    auto.textContent = s && s.polia_automatica && s.polia_motor ? `auto (${fmt(s.polia_motor, 0)})` : "auto";
+    sel.append(auto);
+    for (const d of polias) {
+      const op = document.createElement("option");
+      op.value = String(d);
+      op.textContent = fmt(d, 0);
+      sel.append(op);
+    }
+    const escolhida = ajustes[ln.indice]?.polia_motor;
+    sel.value = escolhida ? String(escolhida) : "";
+    sel.addEventListener("change", () => {
+      const v = sel.value ? Number(sel.value) : null;
+      // par com um motor: a polia vale para as duas linhas
+      for (const i of s ? s.indices : [ln.indice]) {
+        ajustes[i] = { ...(ajustes[i] || {}), polia_motor: v };
+      }
+      agendar();
+    });
+    return sel;
+  }
+
+  function campoCorreia(ln, s) {
+    const inp = document.createElement("input");
+    inp.inputMode = "decimal";
+    inp.dataset.indice = ln.indice;
+    inp.setAttribute("aria-label", `correia, ${ln.passagem}`);
+    const propria = ajustes[ln.indice]?.correia;
+    inp.value = propria ? String(propria) : "";
+    const c = correiaDaLinha(s, ln.indice);
+    inp.placeholder = c ? fmt(c, 0) : "";
+    inp.addEventListener("change", () => {
+      const v = numero(inp.value);
+      ajustes[ln.indice] = { ...(ajustes[ln.indice] || {}), correia: Number.isFinite(v) && v > 0 ? v : null };
+      agendar();
+    });
+    return inp;
   }
 
   function render() {
@@ -56,6 +125,15 @@ const Conjunto = (() => {
     dl.replaceChildren();
     corpo.replaceChildren();
     avisos.replaceChildren();
+    $("conjunto-parametros").hidden = !leitura;
+    const gerar = resultado ? resultado.setups.filter((s) => s.setup) : [];
+    $("btn-conjunto-gerar").disabled = !gerar.length;
+    $("btn-conjunto-salvar").disabled = !gerar.length;
+    $("conjunto-resumo").textContent = resultado
+      ? `${gerar.length} setup(s) prontos` +
+        (resultado.setups.length > gerar.length ? `, ${resultado.setups.length - gerar.length} sem polia` : "") +
+        (resultado.ignoradas.length ? `; sem acionamento: ${resultado.ignoradas.join(", ")}` : "")
+      : "";
     if (!leitura) {
       $("conjunto-arquivo").textContent = "nenhum arquivo lido";
       return;
@@ -68,33 +146,87 @@ const Conjunto = (() => {
       "Motor",
       c.rpm_sincrona ? `${c.frequencia_hz} Hz / ${c.polos} polos → ${fmt(c.rpm_sincrona, 0)} rpm` : "Hz / polos não lidos",
     );
-    for (const a of leitura.avisos) {
+    for (const a of [...leitura.avisos, ...(resultado ? resultado.avisos : [])]) {
       const li = document.createElement("li");
       li.textContent = a;
       avisos.append(li);
     }
     for (const ln of leitura.linhas) {
+      const s = setupDaLinha(ln.indice);
       const tr = document.createElement("tr");
       tr.dataset.indice = ln.indice;
       if (!ln.tem_acionamento) tr.classList.add("sem-acionamento");
       if (ln.duplo) tr.classList.add("par-duplo");
-      const cels = [
-        [String(ln.indice), "num"],
-        [ln.modelo || "—", ""],
-        [ln.passagem, ""],
-        [ln.rpm == null ? "—" : fmt(ln.rpm, 0), "num"],
-        [ln.potencia_kw == null ? "—" : fmt(ln.potencia_kw, 1), "num"],
-        [ln.duplo ? "duplo" : "simples", ""],
-        [observacao(ln), ""],
-      ];
-      for (const [txt, cls] of cels) {
-        const td = document.createElement("td");
-        td.textContent = txt;
-        if (cls) td.className = cls;
-        tr.append(td);
+      celula(tr, String(ln.indice), "num");
+      celula(tr, ln.modelo || "—");
+      celula(tr, ln.passagem);
+      celula(tr, ln.rpm == null ? "—" : fmt(ln.rpm, 0), "num");
+      celula(tr, ln.potencia_kw == null ? "—" : fmt(ln.potencia_kw, 1), "num");
+      celula(tr, s ? POSICAO[s.posicao] : ln.duplo ? "duplo" : "simples");
+      const st = s && s.setup ? `${s.setup.nome}${s.setup.sufixo}` : s ? s.nome : "—";
+      celula(tr, st);
+      celula(tr, s && s.carcaca ? s.carcaca : "—");
+      celula(tr, s ? seletorPolia(ln, s) : "—");
+      const td = celula(
+        tr,
+        s && s.rpm_maquina != null ? `${fmt(s.rpm_maquina, 1)} (${s.desvio >= 0 ? "+" : ""}${fmt(s.desvio * 100, 2)} %)` : "—",
+        "num",
+      );
+      if (s && s.desvio != null && s.desvio < 0) td.classList.add("desvio-neg");
+      celula(tr, s ? campoCorreia(ln, s) : "—");
+      let r = "—";
+      if (s && s.setup) {
+        const b2 = s.posicao === "duplo" && ln.indice === s.indices[0];
+        r = b2
+          ? `${fmt(s.setup.banco2.R2_min, 2)} / ${fmt(s.setup.banco2.R2_max, 2)}`
+          : `${fmt(s.setup.R_min, 2)} / ${fmt(s.setup.R_max, 2)}`;
       }
+      celula(tr, r, "num");
+      const obs = [...observacaoLeitura(ln), ...(s ? s.avisos : [])];
+      celula(tr, obs.join("; "), s && s.avisos.length ? "aviso-linha" : "");
       corpo.append(tr);
     }
+  }
+
+  function marcar(erros) {
+    for (const div of document.querySelectorAll("#conjunto-parametros .campo")) {
+      const msg = erros[div.dataset.campo];
+      div.classList.toggle("invalido", Boolean(msg));
+      div.querySelector(".erro-campo").textContent = msg || "";
+    }
+  }
+
+  function agendar() {
+    clearTimeout(timer);
+    timer = setTimeout(calcular, 250);
+  }
+
+  async function calcular() {
+    clearTimeout(timer);
+    if (!leitura) return;
+    const corpo = {
+      linhas: leitura.linhas,
+      cabecalho: leitura.cabecalho,
+      correia: $("conjunto-correia").value.trim(),
+      polia_maquina: $("conjunto-polia-maquina").value.trim(),
+      rpm_motor: $("conjunto-rpm").value.trim() || null,
+      ajustes,
+    };
+    if (!corpo.correia) {
+      resultado = null;
+      marcar({ correia: "informe a correia comum" });
+      render();
+      return;
+    }
+    try {
+      resultado = await obter("/api/conjunto", { method: "POST", body: JSON.stringify(corpo) });
+      marcar({});
+    } catch (e) {
+      resultado = null;
+      marcar(e.campos || {});
+      if (!Object.keys(e.campos || {}).length) erro(e.message);
+    }
+    render();
   }
 
   function base64(buf) {
@@ -106,6 +238,8 @@ const Conjunto = (() => {
 
   async function lerArquivo(arq) {
     erro("");
+    resultado = null;
+    ajustes = {};
     $("conjunto-arquivo").textContent = `lendo ${arq.name}…`;
     try {
       const pdf = base64(await arq.arrayBuffer());
@@ -113,14 +247,35 @@ const Conjunto = (() => {
         method: "POST",
         body: JSON.stringify({ nome: arq.name, pdf_base64: pdf }),
       });
+      $("conjunto-rpm").value = leitura.cabecalho.rpm_sincrona ? String(leitura.cabecalho.rpm_sincrona) : "";
     } catch (e) {
       leitura = null;
       erro(e.campos && e.campos.pdf ? `${arq.name}: ${e.campos.pdf}` : `${arq.name}: ${e.message}`);
     }
     render();
+    if (leitura) await calcular();
   }
 
-  function iniciar() {
+  const prontos = () => (resultado ? resultado.setups.filter((s) => s.setup).map((s) => s.setup) : []);
+
+  function gerar() {
+    const lista = prontos();
+    if (!lista.length) return;
+    const { criados, trocados } = Setups.importar(lista);
+    Projeto.aviso(`conjunto: ${criados} setup(s) novos, ${trocados} substituído(s) na biblioteca`);
+  }
+
+  function salvarArquivo() {
+    const lista = prontos();
+    if (!lista.length) return;
+    const c = leitura.cabecalho;
+    const base = [c.diagrama, c.observacao].filter(Boolean).join("_") || "conjunto";
+    const nome = `setups_${base.replace(/[^\w.-]+/g, "-")}.json`;
+    Setups.baixar(lista, nome);
+    Projeto.aviso(`biblioteca do conjunto salva: ${nome} (${lista.length} setup(s))`);
+  }
+
+  async function iniciar() {
     $("btn-conjunto").addEventListener("click", abrir);
     $("btn-conjunto-fechar").addEventListener("click", fechar);
     $("btn-conjunto-pdf").addEventListener("click", () => $("arquivo-conjunto").click());
@@ -129,14 +284,24 @@ const Conjunto = (() => {
       ev.target.value = "";
       if (arq) lerArquivo(arq);
     });
+    for (const id of ["conjunto-correia", "conjunto-polia-maquina", "conjunto-rpm"]) {
+      $(id).addEventListener("input", agendar);
+    }
+    $("btn-conjunto-gerar").addEventListener("click", gerar);
+    $("btn-conjunto-salvar").addEventListener("click", salvarArquivo);
     $("conjunto").addEventListener("click", (ev) => {
       if (ev.target === $("conjunto")) fechar(); // clique fora da caixa
     });
     document.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape" && aberto()) fechar();
     });
+    try {
+      polias = (await obter("/api/transmissao")).polia_motor || [];
+    } catch (_e) {
+      polias = [];
+    }
     render();
   }
 
-  return { iniciar, leitura: () => leitura };
+  return { iniciar, leitura: () => leitura, resultado: () => resultado };
 })();

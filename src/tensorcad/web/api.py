@@ -502,8 +502,6 @@ def _correia(
     D = _num(bruto, "polia_maquina", sub, obrigatorio=True, positivo=True)
     d = _num(bruto, "polia_motor", sub, obrigatorio=True, positivo=True)
     L = _num(bruto, "correia", sub, obrigatorio=True, positivo=True)
-    if D is not None and D not in listas["polia_maquina"]:
-        sub["polia_maquina"] = "fora da lista de polias da máquina"
     if d is not None and d not in listas["polia_motor"]:
         sub["polia_motor"] = "fora da lista de polias do motor"
     c = None
@@ -560,6 +558,8 @@ def setup(ctx: Contexto, corpo: dict[str, Any]) -> dict[str, Any]:
         "R_max": r1.R_max,
         "banco2": None,
     }
+    if isinstance(corpo.get("conjunto"), dict):  # origem no PDF (setups em conjunto)
+        out["conjunto"] = corpo["conjunto"]
     if c2 is not None:
         r2 = correia.raios(c2)
         out["banco2"] = {
@@ -820,4 +820,138 @@ def ler_pdf(ctx: Contexto, corpo: Any) -> dict[str, Any]:
             for ln in t.linhas
         ],
         "avisos": list(t.avisos),
+    }
+
+
+def _linha_raiacao(d: Any, i: int):
+    from tensorcad.raiacao import LinhaRaiacao
+
+    if not isinstance(d, dict):
+        raise ErroEntrada({f"linhas[{i}]": "esperado um objeto"})
+
+    def num(k: str) -> float | None:
+        v = d.get(k)
+        return float(v) if isinstance(v, int | float) and math.isfinite(v) else None
+
+    return LinhaRaiacao(
+        indice=int(d.get("indice") or i + 1),
+        modelo=str(d.get("modelo") or ""),
+        passagem=str(d.get("passagem") or f"L{i + 1}"),
+        rpm=num("rpm"),
+        potencia_kw=num("potencia_kw"),
+        rpm_mesclado=bool(d.get("rpm_mesclado")),
+        kw_mesclado=bool(d.get("kw_mesclado")),
+    )
+
+
+def conjunto(ctx: Contexto, corpo: Any) -> dict[str, Any]:
+    """Setups do conjunto (C3) a partir da leitura do PDF e dos parâmetros comuns.
+
+    Entradas: linhas (de /api/ler_pdf), cabecalho, correia (comum), polia_maquina,
+    rpm_motor (padrão: o do PDF) e ajustes {indice: {correia, polia_motor}}."""
+    from tensorcad import conjunto as cj
+    from tensorcad.loader import carregar_potencias
+
+    if not isinstance(corpo, dict):
+        raise ErroEntrada({"(corpo)": "esperado um objeto JSON"})
+    erros: dict[str, str] = {}
+    linhas_brutas = corpo.get("linhas")
+    if not isinstance(linhas_brutas, list) or not linhas_brutas:
+        erros["linhas"] = "leia o PDF primeiro"
+    cab = corpo.get("cabecalho") if isinstance(corpo.get("cabecalho"), dict) else {}
+    L = _num(corpo, "correia", erros, obrigatorio=True, positivo=True)
+    D = _num(corpo, "polia_maquina", erros, obrigatorio=True, positivo=True)
+    rpm = _num(corpo, "rpm_motor", erros, obrigatorio=False, positivo=True)
+    if rpm is None and "rpm_motor" not in erros:
+        rpm = cab.get("rpm_sincrona") if isinstance(cab.get("rpm_sincrona"), int | float) else None
+        if not rpm:
+            erros["rpm_motor"] = "rpm do motor não lido no PDF: informe"
+    polos = cab.get("polos") if isinstance(cab.get("polos"), int) else None
+    ajustes: dict[int, cj.Ajuste] = {}
+    brutos = corpo.get("ajustes") or {}
+    if not isinstance(brutos, dict):
+        erros["ajustes"] = "esperado um objeto"
+        brutos = {}
+    listas = transmissao(ctx)
+    for k, v in brutos.items():
+        if not isinstance(v, dict):
+            continue
+        sub: dict[str, str] = {}
+        c = _num(v, "correia", sub, obrigatorio=False, positivo=True)
+        d = _num(v, "polia_motor", sub, obrigatorio=False, positivo=True)
+        if d is not None and d not in listas["polia_motor"]:
+            sub["polia_motor"] = "fora da lista de polias do motor"
+        erros.update({f"ajustes.{k}.{n}": m for n, m in sub.items()})
+        try:
+            ajustes[int(k)] = cj.Ajuste(c, d)
+        except ValueError:
+            erros[f"ajustes.{k}"] = "linha inválida"
+    if erros:
+        raise ErroEntrada(erros)
+    assert L is not None and D is not None and rpm is not None
+    linhas = [_linha_raiacao(d, i) for i, d in enumerate(linhas_brutas)]
+    p = cj.Parametros(L, D, float(rpm), tuple(listas["polia_motor"]), polos)
+    try:
+        potencias = carregar_potencias(ctx.dir_padroes)
+    except FileNotFoundError:
+        potencias = {}
+    com_chapa = frozenset(
+        c for c, cc in ctx.padroes.linhas.items() if f"CH-{c}" in ctx.padroes.chapas
+    )
+    r = cj.montar(linhas, p, potencias, com_chapa, ajustes)
+    origem = {k: cab.get(k) for k in ("diagrama", "observacao", "cliente", "data")}
+    out = []
+    for s in r.setups:
+        item: dict[str, Any] = {
+            "nome": s.nome,
+            "posicao": s.posicao,
+            "indices": list(s.indices),
+            "passagens": list(s.passagens),
+            "modelo": s.modelo,
+            "rpm_exigida": s.rpm_exigida,
+            "potencia_kw": s.potencia_kw,
+            "polos": polos,
+            "carcaca": s.carcaca,
+            "polia_motor": s.polia_motor,
+            "polia_automatica": s.polia_automatica,
+            "rpm_maquina": s.rpm_maquina,
+            "desvio": s.desvio,
+            "correia": s.correia,
+            "correia_banco2": s.correia_banco2,
+            "avisos": list(s.avisos),
+            "setup": None,
+        }
+        if s.gerar:
+            corpo_setup = {
+                "nome": s.nome,
+                "polia_maquina": D,
+                "polia_motor": s.polia_motor,
+                "correia": s.correia,
+                "rpm_motor": rpm,
+                "banco2": (
+                    {"polia_maquina": D, "polia_motor": s.polia_motor, "correia": s.correia_banco2}
+                    if s.correia_banco2 is not None
+                    else None
+                ),
+                "conjunto": {
+                    **origem,
+                    "posicao": s.posicao,
+                    "passagens": list(s.passagens),
+                    "modelo": s.modelo,
+                    "rpm_exigida": s.rpm_exigida,
+                    "potencia_kw": s.potencia_kw,
+                    "polos": polos,
+                    "carcaca": s.carcaca,
+                },
+            }
+            try:
+                item["setup"] = setup(ctx, corpo_setup)
+            except ErroEntrada as exc:
+                item["avisos"].append("; ".join(f"{k}: {v}" for k, v in exc.erros.items()))
+        out.append(item)
+    return {
+        "setups": out,
+        "ignoradas": list(r.ignoradas),
+        "avisos": list(r.avisos),
+        "parametros": {"correia": L, "polia_maquina": D, "rpm_motor": rpm, "polos": polos},
     }

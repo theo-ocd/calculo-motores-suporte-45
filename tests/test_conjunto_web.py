@@ -135,3 +135,65 @@ def test_importar_conjunto_no_navegador(ctx) -> None:
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_gerar_setups_do_conjunto_no_navegador(ctx) -> None:
+    """C3: correia comum → setups calculados por linha → troca de polia → gerar e salvar."""
+    sync = pytest.importorskip("playwright.sync_api")
+    srv = servidor.iniciar_em_thread(ctx)
+    try:
+        with sync.sync_playwright() as p:
+            exe = os.environ.get("TENSORCAD_CHROMIUM")
+            nav = p.chromium.launch(executable_path=exe) if exe else p.chromium.launch()
+            try:
+                pg = nav.new_page(viewport={"width": 1500, "height": 900}, accept_downloads=True)
+                erros: list[str] = []
+                pg.on("pageerror", lambda e: erros.append(str(e)))
+                pg.goto(servidor.url_de(srv))
+                pg.wait_for_selector("#conexao[data-estado='ok']", timeout=10_000)
+                pg.evaluate("localStorage.clear()")
+                pg.reload()
+                pg.wait_for_selector("#conexao[data-estado='ok']", timeout=10_000)
+                pg.click("#aba-setups")
+                pg.click("#btn-conjunto")
+                pg.set_input_files("#arquivo-conjunto", str(PDF))
+                pg.wait_for_selector("#conjunto-parametros:not([hidden])", timeout=10_000)
+                assert pg.input_value("#conjunto-rpm") == "1200"
+                assert pg.locator("#btn-conjunto-gerar").is_disabled()
+                pg.fill("#conjunto-correia", "5000")
+                pg.wait_for_function(
+                    "document.querySelector('#conjunto-resumo').textContent"
+                    ".startsWith('8 setup(s) prontos')",
+                    timeout=10_000,
+                )
+                t1 = pg.locator("#conjunto-linhas tr[data-indice='1']")
+                assert "180" in t1.locator("select").inner_text()
+                assert t1.locator("input").get_attribute("placeholder") == "6.000"
+                assert "banco 2" in t1.inner_text()
+                # troca da polia da C7 (linha 10): recalcula
+                c7 = pg.locator("#conjunto-linhas tr[data-indice='10']")
+                c7.locator("select").select_option("160")
+                pg.wait_for_function(
+                    "document.querySelector(\"#conjunto-linhas tr[data-indice='10']\")"
+                    ".innerText.includes('540,8')",
+                    timeout=10_000,
+                )
+                pg.click("#btn-conjunto-gerar")
+                lib = pg.evaluate("JSON.parse(localStorage.getItem('tensorcad.setups.v1'))")
+                nomes = [s["nome"] for s in lib["setups"]]
+                assert len(nomes) == 8 and "C1A+C2A" in nomes
+                c7s = next(s for s in lib["setups"] if s["nome"] == "C7")
+                assert c7s["polia_motor"] == 160
+                # gerar de novo substitui pelo nome, sem duplicar
+                pg.click("#btn-conjunto-gerar")
+                lib = pg.evaluate("JSON.parse(localStorage.getItem('tensorcad.setups.v1'))")
+                assert len(lib["setups"]) == 8
+                with pg.expect_download() as dl:
+                    pg.click("#btn-conjunto-salvar")
+                assert dl.value.suggested_filename.startswith("setups_")
+                assert erros == []
+            finally:
+                nav.close()
+    finally:
+        srv.shutdown()
+        srv.server_close()

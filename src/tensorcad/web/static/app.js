@@ -664,7 +664,7 @@ async function iniciar() {
     preencherCarcacas(await obter("/api/carcacas"));
     Projeto.iniciar();
     await Setups.iniciar();
-    Conjunto.iniciar();
+    await Conjunto.iniciar();
     Projeto.verificarSetup();
   } catch (e) {
     definirConexao("erro", "sem conexão");

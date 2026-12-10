@@ -386,3 +386,12 @@ input[readonly] { opacity: .75; cursor: not-allowed; border-style: dashed; }
 .tabela-conjunto tr.sem-acionamento td { color: var(--txt-2); }
 .tabela-conjunto tr.par-duplo td:first-child { border-left: 3px solid var(--banco2); }
 .resumo-conjunto dd { white-space: nowrap; }
+.linha-parametros { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; }
+.linha-parametros[hidden] { display: none; }
+.tabela-conjunto select, .tabela-conjunto input { padding: 2px 4px; font: 12px var(--mono); min-width: 0; }
+.tabela-conjunto input { width: 7ch; }
+.tabela-conjunto td.aviso-linha { color: var(--alerta); }
+.tabela-conjunto td.desvio-neg { color: var(--alerta); }
+.sobreposicao-caixa { width: min(1480px, 100%); }
+.tabela-conjunto td { white-space: nowrap; }
+.tabela-conjunto td:last-child { white-space: normal; min-width: 220px; }

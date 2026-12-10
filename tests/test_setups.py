@@ -54,7 +54,7 @@ def test_setup_calcula(ctx) -> None:
     ("mudanca", "campo", "trecho"),
     [
         ({"nome": ""}, "nome", "nome"),
-        ({"polia_maquina": 400}, "polia_maquina", "fora da lista"),
+        ({"polia_maquina": 0}, "polia_maquina", ""),
         ({"polia_motor": 175}, "polia_motor", "fora da lista"),
         ({"rpm_motor": 1750}, "rpm_motor", "WEG"),
         ({"correia": 900}, "correia", "curta demais"),
@@ -67,6 +67,12 @@ def test_setup_valida(ctx, mudanca, campo, trecho) -> None:
     with pytest.raises(api.ErroEntrada) as exc:
         api.setup(ctx, {**SETUP, **mudanca})
     assert trecho in exc.value.erros[campo]
+
+
+def test_setup_polia_maquina_manual(ctx) -> None:
+    """C3: máquina fora do padrão — polia da máquina fora da lista é aceita (entrada manual)."""
+    r = api.setup(ctx, {**SETUP, "polia_maquina": 400})
+    assert r["polia_maquina"] == 400
 
 
 def test_biblioteca(ctx) -> None:

@@ -72,7 +72,16 @@ const Setups = (() => {
   function carregarForm(s) {
     $("setup-nome").value = s ? s.nome : "";
     const val = (sel, v, padrao) => {
-      $(sel).value = String(v ?? padrao);
+      const el = $(sel);
+      const alvo = String(v ?? padrao);
+      // polia da máquina fora da lista (máquina fora do padrão, vinda do conjunto)
+      if (el.tagName === "SELECT" && ![...el.options].some((o) => o.value === alvo)) {
+        const op = document.createElement("option");
+        op.value = alvo;
+        op.textContent = `${fmt(Number(alvo), 0)} (manual)`;
+        el.append(op);
+      }
+      el.value = alvo;
     };
     val("setup-polia-maquina", s?.polia_maquina, listas.polia_maquina[0]);
     val("setup-polia-motor", s?.polia_motor, 170);
@@ -201,6 +210,35 @@ const Setups = (() => {
     lista.splice(ativo, 1);
     gravar();
     selecionar(Math.min(ativo, lista.length - 1));
+  }
+  function baixar(setups, nome) {
+    const blob = new Blob([JSON.stringify({ formato: FORMATO, versao: VERSAO, setups }, null, 2)], {
+      type: "application/json",
+    });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = nome;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  // setups gerados pelo conjunto (C3): o mesmo nome substitui, mantendo o id
+  function importar(novos) {
+    let criados = 0;
+    let trocados = 0;
+    for (const n of novos) {
+      const i = lista.findIndex((x) => x.nome.toLowerCase() === n.nome.toLowerCase());
+      if (i >= 0) {
+        lista[i] = { ...n, id: lista[i].id };
+        trocados++;
+      } else {
+        lista.push({ ...n, id: novoId() });
+        criados++;
+      }
+    }
+    gravar();
+    return { criados, trocados };
   }
   function salvarArquivo() {
     const blob = new Blob([JSON.stringify({ formato: FORMATO, versao: VERSAO, setups: lista }, null, 2)], {
@@ -334,5 +372,5 @@ const Setups = (() => {
     renderLayout();
   }
 
-  return { iniciar, porId, lista: () => lista, mostrarAba };
+  return { iniciar, porId, lista: () => lista, mostrarAba, importar, baixar };
 })();

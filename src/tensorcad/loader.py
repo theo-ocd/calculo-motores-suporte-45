@@ -442,3 +442,27 @@ def carregar_transmissao(diretorio: Path | str) -> dict[str, list[float]]:
             except ValueError as exc:
                 raise ValueError(f"{caminho.name}: {grupo} = {r['valor']!r} não é número") from exc
     return {g: sorted(set(v)) for g, v in out.items()}
+
+
+# --------------------------------------------------------------------------- potência → carcaça
+
+ARQ_POTENCIAS = "motores_potencia.csv"
+
+
+def carregar_potencias(diretorio: Path | str) -> dict[tuple[int, float], str]:
+    """(polos, kW) → carcaça (data/padrao/motores_potencia.csv, catálogo WEG W22)."""
+    caminho = Path(diretorio) / ARQ_POTENCIAS
+    out: dict[tuple[int, float], str] = {}
+    with caminho.open(encoding="utf-8", newline="") as f:
+        for n, r in enumerate(csv.DictReader(f, delimiter=";"), start=2):
+            try:
+                chave = (int(r["polos"]), float(r["potencia_kw"].replace(",", ".")))
+            except (ValueError, AttributeError) as exc:
+                raise ValueError(f"{caminho.name} linha {n}: polos/potência inválidos") from exc
+            carc = (r.get("carcaca") or "").strip()
+            if not carc:
+                raise ValueError(f"{caminho.name} linha {n}: carcaça vazia")
+            if chave in out:
+                raise ValueError(f"{caminho.name} linha {n}: potência repetida {chave}")
+            out[chave] = carc
+    return out
