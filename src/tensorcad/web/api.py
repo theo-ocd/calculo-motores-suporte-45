@@ -761,3 +761,63 @@ def exportar(ctx: Contexto, corpo: Any) -> tuple[bytes, str]:
     gerar_projeto(buf, cfg, entradas, ctx.base, ctx.padroes, horizontais, fixos)
     arquivo = re.sub(r"[^\w\-. ]", "_", nome).strip() or "projeto"
     return buf.getvalue(), f"{arquivo}.xlsx"
+
+
+# --------------------------------------------------------------------------- conjunto (C2)
+
+LIMITE_PDF = 8 * 1024 * 1024  # bytes do PDF (o modelo tem ~20 kB)
+
+
+def ler_pdf(ctx: Contexto, corpo: Any) -> dict[str, Any]:
+    """Lê o PDF da Tabela de Raiação enviado pela página ({nome, pdf_base64})."""
+    import base64
+    import binascii
+
+    from tensorcad.leitor_pdf import ler_pdf as ler
+    from tensorcad.raiacao import ErroLeitura
+
+    if not isinstance(corpo, dict) or not isinstance(corpo.get("pdf_base64"), str):
+        raise ErroEntrada({"pdf": "envie o arquivo PDF"})
+    try:
+        conteudo = base64.b64decode(corpo["pdf_base64"], validate=True)
+    except (binascii.Error, ValueError):
+        raise ErroEntrada({"pdf": "arquivo corrompido no envio"}) from None
+    if not conteudo:
+        raise ErroEntrada({"pdf": "arquivo vazio"})
+    if len(conteudo) > LIMITE_PDF:
+        raise ErroEntrada({"pdf": f"arquivo maior que {LIMITE_PDF // (1024 * 1024)} MB"})
+    try:
+        t = ler(conteudo)
+    except ErroLeitura as exc:
+        raise ErroEntrada({"pdf": str(exc)}) from None
+    c = t.cabecalho
+    return {
+        "nome_arquivo": str(corpo.get("nome") or ""),
+        "cabecalho": {
+            "cliente": c.cliente,
+            "cidade": c.cidade,
+            "pais": c.pais,
+            "capacidade": c.capacidade,
+            "diagrama": c.diagrama,
+            "data": c.data,
+            "observacao": c.observacao,
+            "frequencia_hz": c.frequencia_hz,
+            "polos": c.polos,
+            "rpm_sincrona": c.rpm_sincrona,
+        },
+        "linhas": [
+            {
+                "indice": ln.indice,
+                "modelo": ln.modelo,
+                "passagem": ln.passagem,
+                "rpm": ln.rpm,
+                "potencia_kw": ln.potencia_kw,
+                "duplo": ln.duplo,
+                "rpm_mesclado": ln.rpm_mesclado,
+                "kw_mesclado": ln.kw_mesclado,
+                "tem_acionamento": ln.tem_acionamento,
+            }
+            for ln in t.linhas
+        ],
+        "avisos": list(t.avisos),
+    }

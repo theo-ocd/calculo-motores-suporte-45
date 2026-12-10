@@ -1,0 +1,137 @@
+"""C2: botão "importar conjunto" — leitura do PDF pela API e pela página."""
+
+import base64
+import json
+import os
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+from tensorcad.loader import carregar_diretorio, carregar_padroes
+from tensorcad.web import api, servidor
+
+DADOS = Path(__file__).resolve().parents[1] / "data"
+PDF = Path(__file__).parent / "dados" / "raiacao_sintetica.pdf"
+
+
+@pytest.fixture(scope="module")
+def ctx() -> api.Contexto:
+    return api.Contexto(
+        carregar_diretorio(DADOS), carregar_padroes(DADOS / "padrao"), DADOS, DADOS / "padrao"
+    )
+
+
+def _b64(b: bytes) -> str:
+    return base64.b64encode(b).decode()
+
+
+def test_api_ler_pdf(ctx) -> None:
+    r = api.ler_pdf(ctx, {"nome": "x.pdf", "pdf_base64": _b64(PDF.read_bytes())})
+    assert r["nome_arquivo"] == "x.pdf"
+    assert r["cabecalho"]["rpm_sincrona"] == 1200 and r["cabecalho"]["polos"] == 6
+    assert r["cabecalho"]["observacao"] == "Moinho Teste"
+    assert len(r["linhas"]) == 10 and r["avisos"] == []
+    t1 = r["linhas"][0]
+    assert (t1["modelo"], t1["passagem"], t1["rpm"], t1["potencia_kw"]) == ("MDDQ", "T1", 620, 30)
+    assert t1["duplo"] and t1["rpm_mesclado"] and not t1["kw_mesclado"]
+    assert [ln["tem_acionamento"] for ln in r["linhas"]].count(False) == 1
+    json.dumps(r)  # serializável
+
+
+@pytest.mark.parametrize(
+    ("corpo", "trecho"),
+    [
+        ({}, "envie o arquivo"),
+        ({"pdf_base64": 5}, "envie o arquivo"),
+        ({"pdf_base64": "@@@"}, "corrompido"),
+        ({"pdf_base64": ""}, "vazio"),
+        ({"pdf_base64": _b64(b"nao e pdf")}, "não foi possível abrir"),
+    ],
+)
+def test_api_ler_pdf_erros(ctx, corpo, trecho) -> None:
+    with pytest.raises(api.ErroEntrada) as exc:
+        api.ler_pdf(ctx, corpo)
+    assert trecho in exc.value.erros["pdf"]
+
+
+def test_api_ler_pdf_nao_e_tabela(ctx, tmp_path: Path) -> None:
+    pytest.importorskip("reportlab")
+    from reportlab.pdfgen import canvas
+
+    c = canvas.Canvas(str(tmp_path / "a.pdf"))
+    c.drawString(100, 700, "outro documento")
+    c.save()
+    with pytest.raises(api.ErroEntrada) as exc:
+        api.ler_pdf(ctx, {"pdf_base64": _b64((tmp_path / "a.pdf").read_bytes())})
+    assert "não parece uma Tabela de Raiação" in exc.value.erros["pdf"]
+
+
+def test_rota_http_aceita_pdf_maior_que_o_limite_comum(ctx) -> None:
+    srv = servidor.iniciar_em_thread(ctx)
+    try:
+        base = servidor.url_de(srv)
+        # PDF válido + comentário no fim: corpo > 256 kB (limite das outras rotas)
+        grande = PDF.read_bytes() + b"\n%" + b"x" * 300_000 + b"\n"
+        corpo = json.dumps({"nome": "g.pdf", "pdf_base64": _b64(grande)}).encode()
+        assert len(corpo) > servidor.LIMITE_CORPO
+        req = urllib.request.Request(
+            base + "api/ler_pdf", corpo, {"Content-Type": "application/json"}
+        )
+        with urllib.request.urlopen(req, timeout=20) as r:
+            assert len(json.load(r)["linhas"]) == 10
+        req = urllib.request.Request(
+            base + "api/setup", corpo, {"Content-Type": "application/json"}
+        )
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            urllib.request.urlopen(req, timeout=20)
+        assert exc.value.code == 413
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_importar_conjunto_no_navegador(ctx) -> None:
+    sync = pytest.importorskip("playwright.sync_api")
+    srv = servidor.iniciar_em_thread(ctx)
+    try:
+        with sync.sync_playwright() as p:
+            exe = os.environ.get("TENSORCAD_CHROMIUM")
+            nav = p.chromium.launch(executable_path=exe) if exe else p.chromium.launch()
+            try:
+                pg = nav.new_page(viewport={"width": 1400, "height": 900})
+                erros: list[str] = []
+                pg.on("pageerror", lambda e: erros.append(str(e)))
+                pg.goto(servidor.url_de(srv))
+                pg.wait_for_selector("#conexao[data-estado='ok']", timeout=10_000)
+                pg.click("#aba-setups")
+                assert pg.locator("#conjunto").is_hidden()
+                pg.click("#btn-conjunto")
+                assert pg.locator("#conjunto").is_visible()
+                # arquivo inválido: erro legível, sem tabela
+                pg.set_input_files(
+                    "#arquivo-conjunto",
+                    files=[{"name": "ruim.pdf", "mimeType": "application/pdf", "buffer": b"x"}],
+                )
+                pg.wait_for_selector("#conjunto-erro:not([hidden])", timeout=10_000)
+                assert "ruim.pdf" in pg.inner_text("#conjunto-erro")
+                assert pg.locator("#conjunto-linhas tbody tr").count() == 0
+                # PDF sintético
+                pg.set_input_files("#arquivo-conjunto", str(PDF))
+                pg.wait_for_selector("#conjunto-linhas tbody tr", timeout=10_000)
+                assert pg.locator("#conjunto-erro").is_hidden()
+                assert pg.locator("#conjunto-linhas tbody tr").count() == 10
+                cab = pg.inner_text("#conjunto-cabecalho")
+                assert "Moinho Teste" in cab and "60 Hz / 6 polos → 1.200 rpm" in cab
+                assert pg.locator("#conjunto-linhas tr.par-duplo").count() == 6
+                assert pg.locator("#conjunto-linhas tr.sem-acionamento").count() == 1
+                assert "10 linha(s)" in pg.inner_text("#conjunto-arquivo")
+                pg.keyboard.press("Escape")
+                assert pg.locator("#conjunto").is_hidden()
+                assert erros == []
+            finally:
+                nav.close()
+    finally:
+        srv.shutdown()
+        srv.server_close()
