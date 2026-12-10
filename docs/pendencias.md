@@ -121,3 +121,25 @@ Atrás do switch: desligado, nada muda. Detalhes em docs/banco_duplo.md.
 
 Roteiro em docs/tubo_horizontal.md. T0: definições confirmadas e P11–P18 respondidas. A altura do tubo funciona como o H do
 45°: entrada opcional, com faixa admissível e altura recomendada pelo cálculo.
+
+## Setups em conjunto — C3 (branch feature/sc-c3-gerar)
+
+Regras confirmadas na C0 (docs/setups_conjunto.md). Decisões de implementação da C3, para
+conferência:
+
+- **Nome do setup** vem da passagem: espaços viram "-" e pontos saem ("C1A gr." → `C1A-gr`);
+  par com um motor junta as duas com "+" (`C1A+C2A`). O sufixo `-<d>-<L>` continua igual.
+- **Polia da máquina manual:** a API do setup deixou de recusar polia da máquina fora da
+  lista (resposta 4 da rodada 1: entrada manual para máquina fora do padrão). A polia do
+  motor continua presa às 14 da lista.
+- **Par com dois motores:** o motor da primeira linha guarda o R calculado com `L + 1000`
+  como R_min/R_max e é marcado `posicao = banco2`. **Resposta (C4):** esse motor é
+  posicionado em relação a **O2** (só o arco do banco 2 vale para ele).
+- **Par com RPM diferentes** (não deveria acontecer): usa a maior e avisa.
+- **Par em que só uma linha tem acionamento:** vira setup único na posição da linha (1ª =
+  banco 2 com `L + 1000`), com aviso.
+- **Polia trocada abaixo do limite de 2 %:** aceita, com aviso (a troca é do usuário).
+- Carcaça "S/M" do catálogo ("250S/M", "225S/M"). **Resposta (C4):** o layout usa o
+  **maior** (250M, 225M).
+- Botão "importar conjunto (PDF)…" ficou maior e em outra cor (azul do banco 2), separado
+  dos botões da biblioteca (pedido após o teste da v0.6.51).

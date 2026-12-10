@@ -125,16 +125,37 @@ Respostas do usuário às perguntas abaixo e um **PDF de exemplo** no repositór
   sem acionamento). Linhas de banco duplo ficam marcadas na borda.
 - PDF que não é Tabela de Raiação ou corrompido: mensagem com o nome do arquivo, sem tabela.
 
-### C3: Geração dos setups em lote
-Tabela revisável com uma linha por motor do PDF, correia comum aplicada a todas, troca
-individual por linha, R_min/R_max calculados pela mesma fórmula da S1. Gera todos os setups
-de uma vez na biblioteca, com nome e sufixo como hoje.
+### C3: Geração dos setups em lote — feita
+- `tensorcad/conjunto.py` (núcleo puro): `montar(linhas, parâmetros, potências, carcaças com
+  chapa, ajustes)` aplica as regras acima e devolve um setup por motor (posição simples,
+  banco 1, banco 2 ou duplo), as passagens sem acionamento e os avisos.
+- `POST /api/conjunto`: linhas e cabeçalho lidos, correia comum, polia da máquina e rpm do
+  motor (padrão: o do PDF) e ajustes por linha (`{indice: {correia, polia_motor}}`). Cada
+  setup volta já calculado pela mesma rota do setup individual (`R_min/R_max`, sufixo e,
+  no par com um motor, o banco 2), com os dados de origem em `conjunto` (diagrama,
+  observação, passagens, modelo, RPM exigida, kW, polos, carcaça, posição).
+- Tela: correia comum, polia da máquina (355, editável) e rpm do motor. A tabela mostra por
+  linha: banco, setup (nome + sufixo), carcaça, polia do motor (auto ou trocada), rpm da
+  máquina com o desvio (negativo em destaque), correia (vazia = a comum; L + 1000 no
+  banco 2) e R_min/R_max. O cálculo refaz a cada mudança.
+- **"gerar setups na biblioteca"** grava os setups prontos na biblioteca da aba Setups (mesmo nome
+  substitui, sem duplicar). **"salvar biblioteca do conjunto .json"** baixa
+  `setups_<diagrama>_<observação>.json` (formato `tensorcad-setups`).
+- Carcaça sem chapa (132, 280) gera o setup com aviso "chapa a preencher"; sem polia que
+  atinja a rotação, a linha fica sem setup e com aviso.
+- Exemplo (PDF sintético, L 5000, D 355, 1200 rpm): T1 banco 2 (polia 180, 608,5 rpm,
+  −1,86 %, correia 6000), T2 banco 1 (5000), C1A+C2A duplo (170, 250S/M, 5000 + 6000),
+  C7 simples (140, 473,2 rpm, aviso chapa 132); C6 sem acionamento.
+- Testes: `tests/test_conjunto.py` (núcleo, tabela de potências, API) e o fluxo no
+  navegador em `tests/test_conjunto_web.py`.
 
 ### C4: Altura única do conjunto
 Para os setups escolhidos e o método (45° ou horizontal), calcular a interseção das faixas
 admissíveis de cada um e sugerir a altura que **maximiza a menor folga entre todos**
 (mesmo critério usado hoje por caso). Se a interseção for vazia, mostrar quais setups
 impedem e por quanto.
+- Motor sozinho no banco 2 (par com dois motores): posicionado em relação a **O2**.
+- Carcaça "S/M" do catálogo: usa a **maior** (250S/M → 250M; 225S/M → 225M).
 
 ### C5: Saídas
 Cada setup do conjunto vira um caso salvo individualmente, com todas as medidas, numa

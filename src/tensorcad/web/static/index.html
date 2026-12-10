@@ -50,9 +50,7 @@
         <button type="button" id="btn-biblioteca-abrir" class="botao-mini">abrir biblioteca…</button>
         <input type="file" id="arquivo-biblioteca" accept=".json,application/json" hidden>
       </div>
-      <div class="botoes-casos">
-        <button type="button" id="btn-conjunto" class="botao-mini principal" title="Ler o PDF da Tabela de Raiação e montar os setups de todos os motores de uma vez">importar conjunto (PDF)…</button>
-      </div>
+      <button type="button" id="btn-conjunto" class="botao-importar" title="Ler o PDF da Tabela de Raiação e montar os setups de todos os motores de uma vez">📄 importar conjunto (PDF)…</button>
     </aside>
 
     <section class="painel form-setup" aria-label="Setup">
@@ -141,15 +139,40 @@
       <div id="conjunto-erro" class="conjunto-erro" role="alert" hidden></div>
       <dl id="conjunto-cabecalho" class="resumo resumo-conjunto"></dl>
       <ul id="conjunto-avisos" class="lista-avisos"></ul>
+      <form id="conjunto-parametros" class="linha-parametros" autocomplete="off" novalidate hidden>
+        <div class="campo" data-campo="correia">
+          <label for="conjunto-correia">Correia comum SPB (mm)</label>
+          <input id="conjunto-correia" inputmode="decimal" placeholder="ex.: 5000">
+          <p class="erro-campo"></p>
+          <p class="dica">Banco 2 (1ª linha do par MDDQ/MDDZ): correia + 1000.</p>
+        </div>
+        <div class="campo" data-campo="polia_maquina">
+          <label for="conjunto-polia-maquina">Polia da máquina Ø (mm)</label>
+          <input id="conjunto-polia-maquina" inputmode="decimal" value="355">
+          <p class="erro-campo"></p>
+          <p class="dica">355 padrão; altere para máquina fora do padrão.</p>
+        </div>
+        <div class="campo" data-campo="rpm_motor">
+          <label for="conjunto-rpm">rpm do motor</label>
+          <input id="conjunto-rpm" inputmode="decimal">
+          <p class="erro-campo"></p>
+          <p class="dica">Do PDF (Hz / polos, síncrona).</p>
+        </div>
+      </form>
       <div class="tabela-rolagem">
         <table id="conjunto-linhas" class="tabela tabela-conjunto">
           <thead>
-            <tr><th class="num">#</th><th>Modelo</th><th>Passagem</th><th class="num">RPM exigida</th><th class="num">Motor (kW)</th><th>Banco</th><th>Observação</th></tr>
+            <tr><th class="num">#</th><th>Modelo</th><th>Passagem</th><th class="num">RPM exigida</th><th class="num">Motor (kW)</th><th>Banco</th><th>Setup</th><th>Carcaça</th><th>Polia motor</th><th class="num">RPM máquina</th><th>Correia</th><th class="num">R<sub>min</sub> / R<sub>max</sub></th><th>Observação</th></tr>
           </thead>
           <tbody></tbody>
         </table>
       </div>
-      <p class="dica">Lidos do PDF: modelo, passagem, RPM exigida da máquina e potência do motor; o resto da tabela é ignorado. MDDQ e MDDZ são banco duplo; MDDY e MDDP, banco simples. Valor numa célula que cobre duas linhas vale para as duas (marcado como "mesclado").</p>
+      <div class="botoes-casos">
+        <button type="button" id="btn-conjunto-gerar" class="botao-mini principal" disabled title="Salvar os setups do conjunto na biblioteca (o mesmo nome é substituído)">gerar setups na biblioteca</button>
+        <button type="button" id="btn-conjunto-salvar" class="botao-mini" disabled title="Salvar só os setups deste PDF num arquivo de biblioteca">salvar biblioteca do conjunto .json</button>
+        <span id="conjunto-resumo" class="dica"></span>
+      </div>
+      <p class="dica">Lidos do PDF: modelo, passagem, RPM exigida da máquina e potência do motor; o resto da tabela é ignorado. MDDQ e MDDZ são banco duplo; MDDY e MDDP, banco simples. Valor numa célula que cobre duas linhas vale para as duas (marcado como "mesclado"). Polia: a menor com rpm da máquina ≥ 98 % da exigida (troque por linha). Par duplo com um motor (kW mesclado) vira um setup com banco 2; com dois motores, um setup por linha e a 1ª linha fica com a correia + 1000.</p>
     </div>
   </div>
 
