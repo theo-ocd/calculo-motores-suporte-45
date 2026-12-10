@@ -5,6 +5,7 @@ import pytest
 from openpyxl import load_workbook
 from typer.testing import CliRunner
 
+from conftest import copiar_com_chapa_pendente
 from tensorcad import cli
 from tensorcad.cli import app
 
@@ -62,7 +63,12 @@ def test_caso_erros(tmp_path: Path) -> None:
     assert r.exit_code != 0 and "exatamente um" in r.output
     r = _caso(proj, "--id", "X", "--rmax", "2161", "--carcaca", "999")
     assert r.exit_code != 0 and "999" in r.output
-    r = _caso(proj, "--id", "X", "--rmax", "2161", "--carcaca", "160M")
+    pend = copiar_com_chapa_pendente(tmp_path / "dados", "160")
+    r = runner.invoke(
+        app,
+        ["caso", "--projeto", str(proj), "--rmin", "2086", "--dados", str(pend)]
+        + ["--padroes", str(pend / "padrao"), "--id", "X", "--rmax", "2161", "--carcaca", "160M"],
+    )
     assert r.exit_code == 1 and "nenhuma chapa padrão" in r.output
     assert not proj.exists()
     _caso(proj, "--id", "X", "--rmax", "2161", "--carcaca", "180M")

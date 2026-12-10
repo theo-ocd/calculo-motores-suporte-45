@@ -93,7 +93,7 @@ tela atual (que não muda):
 
 ## Entregas
 
-### C0: Definições — em andamento
+### C0: Definições — feita
 Respostas do usuário às perguntas abaixo e um **PDF de exemplo** no repositório
 (`data/exemplos/`), para os testes de leitura.
 
@@ -125,6 +125,32 @@ aba de layout com a altura única informada e entra no `.xlsx` com uma tabela-re
 ### C6: Tutorial
 Etapas novas do tutorial para o botão "importar conjunto" e a tela do conjunto (sempre só
 ilustrativo, sem afetar funções).
+
+## Respostas da rodada 2 (C0 fechada)
+
+| # | Pergunta | Resposta |
+|---|---|---|
+| 1 | Modelos duplos | **MDDY e MDDP são bancos simples.** MDDQ e MDDZ são duplos |
+| 2 | Motor compartilhado | No banco duplo (um motor), a **correia + 1000 fica com a primeira linha** do par |
+| 3 | Polia | A menor que atinge a rotação exigida. **Uma rotação menor dentro de 2 % da exigida pode ser usada.** Polia trocável por linha |
+| 4 | Carcaça pela potência | Tabela montada do print WEG W22 (`data/padrao/motores_potencia.csv`); 45 kW 6 polos = **250**. Linhas abertas para as chapas **132 e 280**, sem travar o código |
+| 5 | PDF nos testes | PDF sintético, sem versionar o original |
+
+### Regras para a C1–C3 (a partir das respostas)
+
+- **Polia do motor (padrão):** a menor das 14 polias com
+  `rpm_máquina = rpm_motor · d / D ≥ 0,98 · rpm exigida`. A tela mostra o desvio em % e
+  permite trocar a polia.
+  Ex. (1200 rpm, D 355): 630 → 190 (642,3; +1,95 %); 530 → 160 (540,8; +2,05 %);
+  500 → 150 (507,0; +1,41 %); 460 → 140 (473,2; +2,88 %). Nenhum desses cai para uma
+  polia menor: a de baixo daria −3,42 %, −4,33 %, −5,35 % e −3,00 %.
+- **Banco duplo (MDDQ/MDDZ):** as duas linhas do par usam o mesmo motor e a mesma polia.
+  A **primeira linha** do par recebe a correia `L + 1000` (banco 2, R2) e a segunda a
+  correia `L` (banco 1, R1). Vira um setup com banco 2.
+- **Banco simples (MDDY, MDDP e demais):** uma linha = um setup.
+- **Carcaça:** `motores_potencia.csv` pela potência e polos; a chapa pelo número da carcaça.
+  Sem chapa medida (132, 280) → setup criado com aviso "chapa a preencher", fora da
+  altura única do conjunto.
 
 ## Perguntas para fechar a C0 (rodada 2)
 

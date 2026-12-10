@@ -372,10 +372,6 @@ def carregar_padroes(diretorio: Path | str, *, estrito: bool = True) -> Padroes:
         pad.chapas[chapa.chapa_id] = chapa
         pad.linhas[cc.carcaca] = cc
         pad.ranhuras.extend(ranhuras)
-        if cc.largura_ranhura is None:
-            pad.avisos.append(
-                aviso(tabela, n, "largura_ranhura", "não informada: K não verificado")
-            )
     if erros and estrito:
         raise ErroCarga(erros)
     pad.erros = erros

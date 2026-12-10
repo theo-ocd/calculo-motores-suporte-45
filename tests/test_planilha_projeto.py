@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from openpyxl import load_workbook
 
+from conftest import copiar_com_chapa_pendente
 from tensorcad.loader import carregar_diretorio, carregar_padroes
 from tensorcad.planilha_projeto import (
     ABA_ENTRADAS,
@@ -72,12 +73,16 @@ def test_entrada_invalida_nao_altera_arquivo(projeto: Path) -> None:
     antes = projeto.read_bytes()
     for ruim, msg in (
         (EntradaPlanilha("X", "NADA", 2086, 2161), "não cadastrado"),
-        (EntradaPlanilha("X", "IEC-160L-4P", 2086, 2161), "nenhuma chapa padrão"),
         (EntradaPlanilha("X", "IEC-180M-4P", 2161, 2086), "R_min"),
         (EntradaPlanilha("X", "IEC-180M-4P", 2086, 2161, chapa_id="CH-NADA"), "chapa padrão"),
     ):
         with pytest.raises(ValueError, match=msg):
             adicionar_caso(projeto, ruim, BASE, PAD)
+    assert projeto.read_bytes() == antes
+    pend = copiar_com_chapa_pendente(projeto.parent / "dados", "160")
+    pad_pend = carregar_padroes(pend / "padrao", estrito=False)
+    with pytest.raises(ValueError, match="nenhuma chapa padrão"):
+        adicionar_caso(projeto, EntradaPlanilha("X", "IEC-160L-4P", 2086, 2161), BASE, pad_pend)
     assert projeto.read_bytes() == antes
 
 
