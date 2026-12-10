@@ -109,7 +109,7 @@ Depois: **T8** (tutorial, incluindo a aba Setups) e **T7** (release 1.0 com LEIA
 
 | item | definição |
 |---|---|
-| polia da máquina | só **355** por enquanto (lista em `data/padrao/transmissao.csv`) |
+| polia da máquina | **355** padrão (lista em `data/padrao/transmissao.csv`); desde a C3 do conjunto aceita valor manual para máquina fora do padrão |
 | polia do motor | lista das **14** da planilha: 125, 132, 140, 150, 160, 170, 180, 190, 200, 212, 224, 236, 250, 280 |
 | correia (comprimento L) | **entrada livre** (mm) |
 | rpm do motor | **lista padrão WEG**. Proposta: 60 Hz síncrono, II/IV/VI/VIII polos = 3600 / 1800 / 1200 / 900 (a planilha usa 900 e 1200). Confirmar se é síncrono ou nominal e se entra 50 Hz |

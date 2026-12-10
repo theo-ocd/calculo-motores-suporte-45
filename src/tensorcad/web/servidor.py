@@ -33,6 +33,9 @@ ROTAS_POST: dict[str, RotaPost] = {
     "/api/calcular_horizontal": api.calcular_horizontal,
     "/api/setup": api.setup,
     "/api/biblioteca": api.biblioteca,
+    "/api/ler_pdf": api.ler_pdf,
+    "/api/conjunto": api.conjunto,
+    "/api/altura_conjunto": api.altura_conjunto,
 }
 RotaArquivo = Callable[[api.Contexto, Any], tuple[bytes, str]]
 ROTAS_POST_ARQUIVO: dict[str, RotaArquivo] = {
@@ -40,6 +43,8 @@ ROTAS_POST_ARQUIVO: dict[str, RotaArquivo] = {
 }
 MIME_ARQUIVO = {".xlsx": api.MIME_XLSX}
 LIMITE_CORPO = 256 * 1024
+# o PDF vai em base64 (≈ 4/3 do tamanho) dentro do JSON
+LIMITE_POR_ROTA = {"/api/ler_pdf": api.LIMITE_PDF * 4 // 3 + 4096}
 
 
 class Manipulador(BaseHTTPRequestHandler):
@@ -86,7 +91,7 @@ class Manipulador(BaseHTTPRequestHandler):
             tamanho = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             tamanho = -1
-        if not 0 <= tamanho <= LIMITE_CORPO:
+        if not 0 <= tamanho <= LIMITE_POR_ROTA.get(caminho, LIMITE_CORPO):
             self._json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"erro": "corpo inválido ou grande"})
             return
         try:

@@ -46,10 +46,11 @@ def test_fora_ranhura() -> None:
     assert av.status is Status.FORA_RANHURA and "ranhura 2" in av.mensagens[0]
 
 
-def test_incompativel_largura_menor_que_K() -> None:
+def test_largura_da_ranhura_nao_entra_no_calculo() -> None:
+    # P20: a largura da ranhura é só informativa (não é comparada com o furo K)
     av = rn.avaliar(S_REF1, MOTOR, CHAPA, sinteticas(largura=14))
-    assert av.status is Status.INCOMPATIVEL
-    assert "< K" in av.mensagens[0]
+    assert av.status is Status.OK
+    assert av == rn.avaliar(S_REF1, MOTOR, CHAPA, sinteticas())
 
 
 def test_incompativel_carcaca() -> None:
@@ -152,11 +153,18 @@ def test_selecao_chapas_ordenada_por_margem() -> None:
     ]
     ops = rn.selecionar_chapas(MOTOR, mont, chapas, ranhuras, R=2086)
     ids = [o.chapa_id for o in ops]
-    assert ids[:3] == ["CH-LARGA", "CH", "CH-SEM-RANHURA"]
-    assert {o.chapa_id for o in rn.compativeis(ops)} == {"CH-LARGA", "CH", "CH-SEM-RANHURA"}
+    # P20: a ranhura estreita não é mais excluída (largura só informativa): empata com CH
+    assert ids[0] == "CH-LARGA" and set(ids[1:3]) == {"CH", "CH-ESTREITA"}
+    assert ids[3] == "CH-SEM-RANHURA"
+    assert {o.chapa_id for o in rn.compativeis(ops)} == {
+        "CH-LARGA",
+        "CH",
+        "CH-ESTREITA",
+        "CH-SEM-RANHURA",
+    }
     assert ops[0].margem == pytest.approx(30)
     status = {o.chapa_id: o.status for o in ops}
-    assert status["CH-ESTREITA"] is Status.INCOMPATIVEL
+    assert status["CH-ESTREITA"] is Status.OK
     assert status["CH-OUTRA"] is Status.INCOMPATIVEL
 
 

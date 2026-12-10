@@ -50,7 +50,9 @@
         <button type="button" id="btn-biblioteca-salvar" class="botao-mini">salvar biblioteca .json</button>
         <button type="button" id="btn-biblioteca-abrir" class="botao-mini">abrir biblioteca…</button>
         <input type="file" id="arquivo-biblioteca" accept=".json,application/json" hidden>
+        <button type="button" id="btn-biblioteca-limpar" class="botao-mini perigo" title="Apagar todos os setups da biblioteca deste navegador para recomeçar outro projeto (os casos já criados ficam)">limpar biblioteca</button>
       </div>
+      <button type="button" id="btn-conjunto" class="botao-importar" title="Ler o PDF da Tabela de Raiação e montar os setups de todos os motores de uma vez">📄 importar conjunto (PDF)…</button>
     </aside>
 
     <section class="painel form-setup" aria-label="Setup">
@@ -125,6 +127,71 @@
     </aside>
   </main>
 
+  <div id="conjunto" class="sobreposicao" role="dialog" aria-modal="true" aria-labelledby="conjunto-titulo" hidden>
+    <div class="sobreposicao-caixa">
+      <header class="sobreposicao-topo">
+        <h2 id="conjunto-titulo">Importar conjunto — Tabela de Raiação (PDF)</h2>
+        <button type="button" id="btn-conjunto-fechar" class="botao-mini" title="Fechar (Esc)">fechar ✕</button>
+      </header>
+      <div class="botoes-casos">
+        <button type="button" id="btn-conjunto-pdf" class="botao-mini principal">escolher PDF…</button>
+        <input type="file" id="arquivo-conjunto" accept=".pdf,application/pdf" hidden>
+        <span id="conjunto-arquivo" class="dica">nenhum arquivo lido</span>
+      </div>
+      <div id="conjunto-erro" class="conjunto-erro" role="alert" hidden></div>
+      <dl id="conjunto-cabecalho" class="resumo resumo-conjunto"></dl>
+      <ul id="conjunto-avisos" class="lista-avisos"></ul>
+      <form id="conjunto-parametros" class="linha-parametros" autocomplete="off" novalidate hidden>
+        <div class="campo" data-campo="correia">
+          <label for="conjunto-correia">Correia comum SPB (mm)</label>
+          <input id="conjunto-correia" inputmode="decimal" placeholder="ex.: 5000">
+          <p class="erro-campo"></p>
+          <p class="dica">Banco 2 (1ª linha do par MDDQ/MDDZ): correia + 1000.</p>
+        </div>
+      </form>
+      <div class="tabela-rolagem">
+        <table id="conjunto-linhas" class="tabela tabela-conjunto">
+          <thead>
+            <tr><th class="sel"><input type="checkbox" id="conjunto-todos" checked aria-label="selecionar todos os setups"></th><th class="num">#</th><th>Modelo</th><th>Passagem</th><th class="num">RPM exigida</th><th class="num">Motor (kW)</th><th>Banco</th><th>Setup</th><th>Carcaça</th><th>Polia máquina</th><th>rpm motor</th><th>Polia motor</th><th class="num">RPM máquina</th><th>Correia</th><th class="num">R<sub>min</sub> / R<sub>max</sub></th><th>Observação</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="botoes-casos">
+        <button type="button" id="btn-conjunto-gerar" class="botao-mini principal" disabled title="Salvar os setups marcados na biblioteca (o mesmo nome é substituído)">gerar setups marcados na biblioteca</button>
+        <button type="button" id="btn-conjunto-salvar" class="botao-mini" disabled title="Salvar os setups marcados deste PDF num arquivo de biblioteca">salvar biblioteca do conjunto .json</button>
+        <span id="conjunto-resumo" class="dica"></span>
+      </div>
+      <p class="dica">Marque as linhas que viram setup (par duplo com um motor marca as duas). Lidos do PDF: modelo, passagem, RPM exigida da máquina e potência do motor; o resto da tabela é ignorado. MDDQ e MDDZ são banco duplo; MDDY e MDDP, banco simples. Valor numa célula que cobre duas linhas vale para as duas (marcado como "mesclado"). Polia do motor: a menor com rpm da máquina ≥ 98 % da exigida. Polia da máquina (vazio = 355), rpm do motor (padrão = o do PDF) e polia do motor são trocados por linha; no par com um motor valem para as duas. Par duplo com um motor (kW mesclado) vira um setup com banco 2; com dois motores, um setup por linha e a 1ª linha fica com a correia + 1000.</p>
+      <section id="conjunto-altura" class="conjunto-altura" aria-label="Altura única do conjunto" hidden>
+        <h3>Altura única do conjunto</h3>
+        <form id="conjunto-altura-form" class="linha-parametros" autocomplete="off" novalidate>
+          <fieldset class="seletor-layout" aria-label="Método">
+            <label><input type="radio" name="conjunto-metodo" value="45" checked> tubo 45°</label>
+            <label><input type="radio" name="conjunto-metodo" value="horizontal"> tubo horizontal</label>
+          </fieldset>
+          <div class="campo so-conj-horizontal" data-campo="comprimento_tubo" hidden>
+            <label for="conjunto-comprimento">Comprimento do tubo (mm)</label>
+            <input id="conjunto-comprimento" inputmode="decimal">
+            <p class="erro-campo"></p>
+          </div>
+          <label class="so-conj-horizontal" hidden><input type="checkbox" id="conjunto-invertido"> motor invertido</label>
+          <button type="submit" id="btn-conjunto-altura" class="botao-mini principal">calcular altura única</button>
+          <button type="button" id="btn-conjunto-layout" class="botao-mini" disabled title="Criar um projeto novo no Layout com um caso por setup e a altura única">levar para o layout (projeto novo)</button>
+        </form>
+        <p id="conjunto-altura-msg" class="conjunto-altura-msg" role="status"></p>
+        <table id="conjunto-altura-tabela" class="tabela tabela-conjunto" hidden>
+          <thead>
+            <tr></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p id="conjunto-altura-dica-h" class="dica" hidden></p>
+        <p class="dica">Usa os setups marcados. A altura maximiza a menor folga entre todos (mm nas ranhuras no 45°; folga relativa de g e x no horizontal, 1 = meio do curso). Motor sozinho no banco 2 conta a partir de O2. Carcaça "S/M" do catálogo usa a maior (250M, 225M). Carcaça sem chapa fica de fora. "Folga própria" negativa: o setup não cabe nem sozinho.</p>
+      </section>
+    </div>
+  </div>
+
   <main class="layout so-aba-layout">
     <aside class="painel painel-entradas" aria-label="Entradas">
       <form id="form-caso" autocomplete="off" novalidate>
@@ -185,10 +252,6 @@
         </div>
         <p class="dica">Clique num caso para voltar a ele. Todos os casos ficam na memória e são exportados juntos no .xlsx.</p>
 
-        <h2>Setups <span class="dica">(biblioteca)</span></h2>
-        <ul id="lista-setups-layout" class="lista-setups-layout" aria-label="Setups para criar casos"></ul>
-        <p class="dica">"+ caso" cria um caso neste layout com R e sufixo travados pelo setup. Crie e edite setups na aba <strong>Setups</strong>.</p>
-
         <h2>Caso ativo</h2>
         <div class="campo" data-campo="caso_id">
           <label for="caso_id">Nome do caso</label>
@@ -203,6 +266,7 @@
           <p id="aviso-setup" class="aviso-setup" hidden></p>
           <button type="button" id="btn-atualizar-setup" class="botao-mini" hidden>atualizar do setup</button>
         </div>
+        <p id="info-centro" class="info-centro" hidden>Banco 2 (motor sozinho): R_min e R_max a partir de <b>O2</b>, 540 acima de O1.</p>
         <div class="campo" data-campo="carcaca">
           <label for="carcaca">Carcaça</label>
           <select id="carcaca" name="carcaca" disabled><option>carregando…</option></select>
@@ -254,6 +318,10 @@
           <div id="dims-motor" class="dims"></div>
         </details>
       </form>
+
+      <h2>Setups <span class="dica">(biblioteca)</span></h2>
+      <ul id="lista-setups-layout" class="lista-setups-layout" aria-label="Setups para criar casos"></ul>
+      <p class="dica">"+ caso" cria um caso neste layout com R e sufixo travados pelo setup. Crie e edite setups na aba <strong>Setups</strong>.</p>
 
       <h2>Carcaças</h2>
       <ul id="lista-carcacas" class="lista-carcacas"></ul>
@@ -339,6 +407,7 @@
 
   <script src="desenho.js"></script>
   <script src="setups.js"></script>
+  <script src="conjunto.js"></script>
   <script src="projeto.js"></script>
   <script src="app.js"></script>
   <script src="tutorial.js"></script>

@@ -104,7 +104,7 @@ def test_api_calcular_horizontal_valida(ctx, mudanca, campo, trecho) -> None:
 
 def test_carcacas_status_horizontal(ctx) -> None:
     lista = {c["carcaca"]: c for c in api.carcacas(ctx)}
-    assert lista["250"]["calculavel"] is False and lista["250"]["calculavel_horizontal"] is True
+    assert lista["250"]["calculavel"] is True and lista["250"]["calculavel_horizontal"] is True
     assert lista["250"]["status_horizontal"] == "ok"
 
 

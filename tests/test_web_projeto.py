@@ -102,16 +102,6 @@ def test_ajustes_ficam_no_arquivo(ctx, tmp_path: Path) -> None:
         ({"layout": "vertical"}, "layout", "desconhecida"),
         ({"horizontal": []}, "horizontal", "objeto"),
         (
-            {
-                "casos": [
-                    PROJ["casos"][0],
-                    {"caso_id": "X", "carcaca": "200", "R_min": 1, "R_max": 2},
-                ]
-            },
-            "casos[1].carcaca",
-            "a preencher",
-        ),
-        (
             {"casos": [{**PROJ["casos"][0], "ajustes": {"chapa": {"dist_L_ranhura": 999}}}]},
             "casos[0].ajustes.chapa",
             "≥ comprimento_chapa",
@@ -286,3 +276,16 @@ def test_exportar_g_manual(ctx, tmp_path: Path) -> None:
     arq = tmp_path / "p.xlsx"
     arq.write_bytes(dados)
     assert ler_entradas_horizontais(arq)[0].g_manual == [65, None]
+
+
+def test_projeto_chapa_pendente(dados_200_pendente: Path) -> None:
+    ctx = api.Contexto(
+        carregar_diretorio(dados_200_pendente),
+        carregar_padroes(dados_200_pendente / "padrao", estrito=False),
+        dados_200_pendente,
+        dados_200_pendente / "padrao",
+    )
+    caso = {"caso_id": "X", "carcaca": "200", "R_min": 1, "R_max": 2}
+    with pytest.raises(api.ErroEntrada) as exc:
+        api.exportar(ctx, {**PROJ, "casos": [PROJ["casos"][0], caso]})
+    assert "a preencher" in exc.value.erros["casos[1].carcaca"]

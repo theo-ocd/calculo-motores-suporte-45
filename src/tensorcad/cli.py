@@ -138,6 +138,36 @@ def validar(dados: Dados = None, padroes: PadroesOpt = None) -> None:
         raise typer.Exit(1)
 
 
+@app.command("ler-pdf")
+def ler_pdf_cmd(
+    arquivo: Annotated[Path, typer.Argument(help="PDF da Tabela de Raiação.")],
+) -> None:
+    """Lê o PDF de motores e velocidades (Tabela de Raiação) e mostra as linhas lidas."""
+    from tensorcad.leitor_pdf import ler_pdf
+    from tensorcad.raiacao import ErroLeitura
+
+    try:
+        t = ler_pdf(arquivo)
+    except (ErroLeitura, OSError) as exc:
+        typer.echo(f"Erro: {exc}")
+        raise typer.Exit(1) from None
+    c = t.cabecalho
+    typer.echo(f"Diagrama: {c.diagrama or '-'}   Observação: {c.observacao or '-'}")
+    rpm = f"{c.rpm_sincrona:g} rpm" if c.rpm_sincrona else "?"
+    typer.echo(f"Motor: {c.frequencia_hz or '?'} Hz / {c.polos or '?'} polos ({rpm})")
+    for ln in t.linhas:
+        marca = " [mesclado]" if ln.rpm_mesclado or ln.kw_mesclado else ""
+        duplo = " duplo" if ln.duplo else ""
+        typer.echo(
+            f"{ln.indice:>3} {ln.modelo:<8} {ln.passagem:<8} "
+            f"rpm {ln.rpm if ln.rpm is not None else '-':>6}  "
+            f"kW {ln.potencia_kw if ln.potencia_kw is not None else '-':>5}{duplo}{marca}"
+        )
+    for a in t.avisos:
+        typer.echo(f"AVISO: {a}")
+    typer.echo(f"{len(t.linhas)} linha(s) lida(s)")
+
+
 @app.command()
 def caso(
     projeto: Annotated[Path, typer.Option(help="Planilha do projeto (criada se não existir).")],

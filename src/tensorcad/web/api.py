@@ -14,6 +14,7 @@ from tensorcad import banco_duplo, correia, desenho, desenho_th
 from tensorcad import tubo_horizontal as th
 from tensorcad.loader import BaseDados, Padroes, carregar_parametros_th, carregar_transmissao
 from tensorcad.models import Origem
+from tensorcad.planilha_projeto import config_do_centro
 from tensorcad.projeto import (
     X_TUBO_PADRAO,
     Y_PISO_PADRAO,
@@ -91,9 +92,6 @@ def _status_chapa(ctx: Contexto, numero: int) -> tuple[str, str | None, str]:
         faltam.append("comprimento das ranhuras / vão")
     if faltam:
         return PARCIAL, chapa.chapa_id, "pendente: " + ", ".join(faltam)
-    # largura não entra na geometria 2D: só a verificação do furo K (aviso no cálculo)
-    if any(r.largura is None for r in rs):
-        return OK, chapa.chapa_id, "medidas completas (largura da ranhura não informada)"
     return OK, chapa.chapa_id, "medidas completas"
 
 
@@ -288,6 +286,27 @@ def _banco_duplo(av: banco_duplo.AvaliacaoBancoDuplo) -> dict[str, Any]:
     }
 
 
+def _ler_centro(corpo: dict[str, Any], bd: Any, erros: dict[str, str]) -> str:
+    """Centro dos raios R_min/R_max: "O1" (padrão) ou "O2" (motor sozinho no banco 2)."""
+    centro = str(corpo.get("centro") or "O1")
+    if centro not in ("O1", "O2"):
+        erros["centro"] = "use O1 ou O2"
+        return "O1"
+    if centro == "O2" and bd is not None:
+        erros["centro"] = "caso a partir de O2 não usa o tensionamento para banco duplo"
+    return centro
+
+
+def _rotular_o2(des: dict[str, Any] | None, dy: float) -> dict[str, Any] | None:
+    """Desenho de um caso a partir de O2: o centro dos raios desenhado é O2."""
+    if des:
+        for prim in des.get("primitivas", []):
+            if prim.get("id") == "O1":
+                prim["id"] = "O2"
+                prim["rotulo"] = f"O2 — centro dos raios (banco 2; O1 fica {dy:g} abaixo)"
+    return des
+
+
 def calcular(ctx: Contexto, corpo: dict[str, Any]) -> dict[str, Any]:
     """Entradas: carcaca, motor_id (opcional), R_min, R_max, cota (opcional), caso_id,
     banco_duplo (opcional: ativo, R2_min, R2_max)."""
@@ -309,6 +328,7 @@ def calcular(ctx: Contexto, corpo: dict[str, Any]) -> dict[str, Any]:
         erros["R_max"] = "R_max deve ser maior ou igual a R_min"
     aj_chapa, aj_motor = ajustes_mod.ler(corpo.get("ajustes"), erros)
     bd = _ler_banco_duplo(ctx, corpo.get("banco_duplo"), erros)
+    centro = _ler_centro(corpo, bd, erros)
     motor = None
     if info is not None and info["calculavel"]:
         ids = [m["motor_id"] for m in info["motores"]]
@@ -334,15 +354,19 @@ def calcular(ctx: Contexto, corpo: dict[str, Any]) -> dict[str, Any]:
         r_max,
         cota,
     )
-    cfg = ConfigProjeto(y_piso=ctx.y_piso, x_tubo=ctx.x_tubo)
+    cfg = config_do_centro(
+        ConfigProjeto(y_piso=ctx.y_piso, x_tubo=ctx.x_tubo), centro, ctx.dy_banco2
+    )
     if bd is None:
         r, av = resolver_caso(entrada, cfg), None
     else:
         r, av = banco_duplo.resolver(bd, entrada, cfg)
+    des = desenho.gerar(r, cfg, av)
     return {
         **serializar(r),
+        "centro": centro,
         "banco_duplo": None if av is None else _banco_duplo(av),
-        "desenho": desenho.gerar(r, cfg, av),
+        "desenho": _rotular_o2(des, ctx.dy_banco2) if centro == "O2" else des,
         "ajustes_aplicados": {"chapa": aj_chapa, "motor": aj_motor},
         "dimensoes_chapa": {c: getattr(linha, c) for c, _, _ in CAMPOS_CHAPA},
     }
@@ -414,6 +438,7 @@ def calcular_horizontal(ctx: Contexto, corpo: dict[str, Any]) -> dict[str, Any]:
     altura = _num(corpo, "altura_tubo", erros, obrigatorio=False)
     g_manual = _ler_g_manual(corpo.get("g_manual"), altura, erros)
     bd = _ler_banco_duplo(ctx, corpo.get("banco_duplo"), erros)
+    centro = _ler_centro(corpo, bd, erros)
     motor = None
     if info is not None and info["calculavel_horizontal"]:
         ids = [m["motor_id"] for m in info["motores"]]
@@ -433,7 +458,7 @@ def calcular_horizontal(ctx: Contexto, corpo: dict[str, Any]) -> dict[str, Any]:
         comprimento_tubo=comp,
         invertido=bool(corpo.get("invertido")),
         x_linha=ctx.x_tubo,
-        y_laje=ctx.y_piso,
+        y_laje=ctx.y_piso + (ctx.dy_banco2 if centro == "O2" else 0.0),
         **fixos,
     )
     e = th.EntradaTH(str(corpo.get("caso_id") or "caso"), motor, r_min, r_max, altura, bd, g_manual)
@@ -459,7 +484,10 @@ def calcular_horizontal(ctx: Contexto, corpo: dict[str, Any]) -> dict[str, Any]:
         "banco_duplo": None
         if bd is None
         else {"R2_min": bd.R2_min, "R2_max": bd.R2_max, "deslocamento_y": bd.deslocamento_y},
-        "desenho": desenho_th.gerar(r),
+        "centro": centro,
+        "desenho": _rotular_o2(desenho_th.gerar(r), ctx.dy_banco2)
+        if centro == "O2"
+        else desenho_th.gerar(r),
     }
 
 
@@ -505,8 +533,6 @@ def _correia(
     D = _num(bruto, "polia_maquina", sub, obrigatorio=True, positivo=True)
     d = _num(bruto, "polia_motor", sub, obrigatorio=True, positivo=True)
     L = _num(bruto, "correia", sub, obrigatorio=True, positivo=True)
-    if D is not None and D not in listas["polia_maquina"]:
-        sub["polia_maquina"] = "fora da lista de polias da máquina"
     if d is not None and d not in listas["polia_motor"]:
         sub["polia_motor"] = "fora da lista de polias do motor"
     c = None
@@ -563,6 +589,8 @@ def setup(ctx: Contexto, corpo: dict[str, Any]) -> dict[str, Any]:
         "R_max": r1.R_max,
         "banco2": None,
     }
+    if isinstance(corpo.get("conjunto"), dict):  # origem no PDF (setups em conjunto)
+        out["conjunto"] = corpo["conjunto"]
     if c2 is not None:
         r2 = correia.raios(c2)
         out["banco2"] = {
@@ -662,6 +690,13 @@ def _vazio(caso: Any) -> bool:
     return all(c.get(k) in (None, "") for k in ("R_min", "R_max"))
 
 
+def _bd_do_caso(ativo: bool, caso: dict[str, Any]) -> dict[str, Any]:
+    """Banco duplo do caso: com o switch do projeto ligado, vale para os casos com R2
+    (mesma regra da tela; os demais são banco simples)."""
+    tem_r2 = any(caso.get(k) not in (None, "") for k in ("R2_min", "R2_max"))
+    return {"ativo": ativo and tem_r2, "R2_min": caso.get("R2_min"), "R2_max": caso.get("R2_max")}
+
+
 def exportar(ctx: Contexto, corpo: Any) -> tuple[bytes, str]:
     """Planilha do projeto (.xlsx, uma aba por caso) a partir do projeto da interface.
 
@@ -681,11 +716,7 @@ def exportar(ctx: Contexto, corpo: Any) -> tuple[bytes, str]:
         dados = {
             **caso,
             "cota": projeto.get("cota"),
-            "banco_duplo": {
-                "ativo": bd_ativo,
-                "R2_min": caso.get("R2_min"),
-                "R2_max": caso.get("R2_max"),
-            },
+            "banco_duplo": _bd_do_caso(bd_ativo, caso),
         }
         try:
             r = calcular(ctx, dados)
@@ -710,6 +741,7 @@ def exportar(ctx: Contexto, corpo: Any) -> tuple[bytes, str]:
                     "deslocamento_y": r["banco_duplo"]["deslocamento_y"],
                 },
                 setup=st,
+                centro=r["centro"],
             )
         )
     horizontais = []
@@ -722,11 +754,7 @@ def exportar(ctx: Contexto, corpo: Any) -> tuple[bytes, str]:
             "altura_tubo": h.get("altura_tubo"),
             "comprimento_tubo": h.get("comprimento_tubo"),
             "invertido": bool(h.get("invertido")),
-            "banco_duplo": {
-                "ativo": bd_ativo,
-                "R2_min": caso.get("R2_min"),
-                "R2_max": caso.get("R2_max"),
-            },
+            "banco_duplo": _bd_do_caso(bd_ativo, caso),
         }
         try:
             r = calcular_horizontal(ctx, dados)
@@ -745,6 +773,7 @@ def exportar(ctx: Contexto, corpo: Any) -> tuple[bytes, str]:
                 banco_duplo=r["banco_duplo"],
                 g_manual=r["g_manual"],
                 setup=_setup_do_caso(ctx, caso, erros, f"horizontal.casos[{i}]"),
+                centro=r["centro"],
             )
         )
     if not erros and not entradas and not horizontais:
@@ -761,6 +790,359 @@ def exportar(ctx: Contexto, corpo: Any) -> tuple[bytes, str]:
         fixos = carregar_parametros_th(ctx.dir_padroes)
     except FileNotFoundError:
         fixos = {}
-    gerar_projeto(buf, cfg, entradas, ctx.base, ctx.padroes, horizontais, fixos)
+    conj = projeto.get("conjunto") if isinstance(projeto.get("conjunto"), dict) else None
+    try:
+        gerar_projeto(buf, cfg, entradas, ctx.base, ctx.padroes, horizontais, fixos, conj)
+    except ValueError as exc:
+        raise ErroEntrada({"casos": str(exc)}) from exc
     arquivo = re.sub(r"[^\w\-. ]", "_", nome).strip() or "projeto"
     return buf.getvalue(), f"{arquivo}.xlsx"
+
+
+# --------------------------------------------------------------------------- conjunto (C2)
+
+LIMITE_PDF = 8 * 1024 * 1024  # bytes do PDF (o modelo tem ~20 kB)
+
+
+def ler_pdf(ctx: Contexto, corpo: Any) -> dict[str, Any]:
+    """Lê o PDF da Tabela de Raiação enviado pela página ({nome, pdf_base64})."""
+    import base64
+    import binascii
+
+    from tensorcad.leitor_pdf import ler_pdf as ler
+    from tensorcad.raiacao import ErroLeitura
+
+    if not isinstance(corpo, dict) or not isinstance(corpo.get("pdf_base64"), str):
+        raise ErroEntrada({"pdf": "envie o arquivo PDF"})
+    try:
+        conteudo = base64.b64decode(corpo["pdf_base64"], validate=True)
+    except (binascii.Error, ValueError):
+        raise ErroEntrada({"pdf": "arquivo corrompido no envio"}) from None
+    if not conteudo:
+        raise ErroEntrada({"pdf": "arquivo vazio"})
+    if len(conteudo) > LIMITE_PDF:
+        raise ErroEntrada({"pdf": f"arquivo maior que {LIMITE_PDF // (1024 * 1024)} MB"})
+    try:
+        t = ler(conteudo)
+    except ErroLeitura as exc:
+        raise ErroEntrada({"pdf": str(exc)}) from None
+    c = t.cabecalho
+    return {
+        "nome_arquivo": str(corpo.get("nome") or ""),
+        "cabecalho": {
+            "cliente": c.cliente,
+            "cidade": c.cidade,
+            "pais": c.pais,
+            "capacidade": c.capacidade,
+            "diagrama": c.diagrama,
+            "data": c.data,
+            "observacao": c.observacao,
+            "frequencia_hz": c.frequencia_hz,
+            "polos": c.polos,
+            "rpm_sincrona": c.rpm_sincrona,
+        },
+        "linhas": [
+            {
+                "indice": ln.indice,
+                "modelo": ln.modelo,
+                "passagem": ln.passagem,
+                "rpm": ln.rpm,
+                "potencia_kw": ln.potencia_kw,
+                "duplo": ln.duplo,
+                "rpm_mesclado": ln.rpm_mesclado,
+                "kw_mesclado": ln.kw_mesclado,
+                "tem_acionamento": ln.tem_acionamento,
+            }
+            for ln in t.linhas
+        ],
+        "avisos": list(t.avisos),
+    }
+
+
+def _linha_raiacao(d: Any, i: int):
+    from tensorcad.raiacao import LinhaRaiacao
+
+    if not isinstance(d, dict):
+        raise ErroEntrada({f"linhas[{i}]": "esperado um objeto"})
+
+    def num(k: str) -> float | None:
+        v = d.get(k)
+        return float(v) if isinstance(v, int | float) and math.isfinite(v) else None
+
+    return LinhaRaiacao(
+        indice=int(d.get("indice") or i + 1),
+        modelo=str(d.get("modelo") or ""),
+        passagem=str(d.get("passagem") or f"L{i + 1}"),
+        rpm=num("rpm"),
+        potencia_kw=num("potencia_kw"),
+        rpm_mesclado=bool(d.get("rpm_mesclado")),
+        kw_mesclado=bool(d.get("kw_mesclado")),
+    )
+
+
+def conjunto(ctx: Contexto, corpo: Any) -> dict[str, Any]:
+    """Setups do conjunto (C3) a partir da leitura do PDF e dos parâmetros comuns.
+
+    Entradas: linhas (de /api/ler_pdf), cabecalho, correia (comum) e ajustes por linha
+    {indice: {correia, polia_motor, polia_maquina, rpm_motor}}. polia_maquina e rpm_motor
+    no corpo são só os padrões das linhas (355 e o rpm do PDF)."""
+    from tensorcad import conjunto as cj
+    from tensorcad.loader import carregar_potencias
+
+    if not isinstance(corpo, dict):
+        raise ErroEntrada({"(corpo)": "esperado um objeto JSON"})
+    erros: dict[str, str] = {}
+    linhas_brutas = corpo.get("linhas")
+    if not isinstance(linhas_brutas, list) or not linhas_brutas:
+        erros["linhas"] = "leia o PDF primeiro"
+    cab = corpo.get("cabecalho") if isinstance(corpo.get("cabecalho"), dict) else {}
+    L = _num(corpo, "correia", erros, obrigatorio=True, positivo=True)
+    listas = transmissao(ctx)
+    D = _num(corpo, "polia_maquina", erros, obrigatorio=False, positivo=True)
+    if D is None and "polia_maquina" not in erros:
+        D = float((listas.get("polia_maquina") or [355.0])[0])
+    rpm = _num(corpo, "rpm_motor", erros, obrigatorio=False, positivo=True)
+    if rpm is None and "rpm_motor" not in erros:
+        rpm = cab.get("rpm_sincrona") if isinstance(cab.get("rpm_sincrona"), int | float) else None
+        rpm = float(rpm) if rpm else None  # sem rpm no PDF: cada linha escolhe
+    polos = cab.get("polos") if isinstance(cab.get("polos"), int) else None
+    ajustes: dict[int, cj.Ajuste] = {}
+    brutos = corpo.get("ajustes") or {}
+    if not isinstance(brutos, dict):
+        erros["ajustes"] = "esperado um objeto"
+        brutos = {}
+    for k, v in brutos.items():
+        if not isinstance(v, dict):
+            continue
+        sub: dict[str, str] = {}
+        c = _num(v, "correia", sub, obrigatorio=False, positivo=True)
+        d = _num(v, "polia_motor", sub, obrigatorio=False, positivo=True)
+        if d is not None and d not in listas["polia_motor"]:
+            sub["polia_motor"] = "fora da lista de polias do motor"
+        dm = _num(v, "polia_maquina", sub, obrigatorio=False, positivo=True)
+        rm = _num(v, "rpm_motor", sub, obrigatorio=False, positivo=True)
+        if rm is not None and rm not in listas["rpm_motor"]:
+            sub["rpm_motor"] = "fora da lista de rpm (WEG 60 Hz)"
+        erros.update({f"ajustes.{k}.{n}": m for n, m in sub.items()})
+        try:
+            ajustes[int(k)] = cj.Ajuste(c, d, dm, rm)
+        except ValueError:
+            erros[f"ajustes.{k}"] = "linha inválida"
+    if erros:
+        raise ErroEntrada(erros)
+    assert L is not None and D is not None
+    linhas = [_linha_raiacao(d, i) for i, d in enumerate(linhas_brutas)]
+    p = cj.Parametros(L, D, rpm, tuple(listas["polia_motor"]), polos)
+    try:
+        potencias = carregar_potencias(ctx.dir_padroes)
+    except FileNotFoundError:
+        potencias = {}
+    com_chapa = frozenset(
+        c for c, cc in ctx.padroes.linhas.items() if f"CH-{c}" in ctx.padroes.chapas
+    )
+    r = cj.montar(linhas, p, potencias, com_chapa, ajustes)
+    origem = {k: cab.get(k) for k in ("diagrama", "observacao", "cliente", "data")}
+    out = []
+    for s in r.setups:
+        item: dict[str, Any] = {
+            "nome": s.nome,
+            "posicao": s.posicao,
+            "indices": list(s.indices),
+            "passagens": list(s.passagens),
+            "modelo": s.modelo,
+            "rpm_exigida": s.rpm_exigida,
+            "potencia_kw": s.potencia_kw,
+            "polos": polos,
+            "carcaca": s.carcaca,
+            "polia_maquina": s.polia_maquina,
+            "rpm_motor": s.rpm_motor,
+            "polia_motor": s.polia_motor,
+            "polia_automatica": s.polia_automatica,
+            "rpm_maquina": s.rpm_maquina,
+            "desvio": s.desvio,
+            "correia": s.correia,
+            "correia_banco2": s.correia_banco2,
+            "avisos": list(s.avisos),
+            "setup": None,
+        }
+        if s.gerar:
+            corpo_setup = {
+                "nome": s.nome,
+                "polia_maquina": s.polia_maquina,
+                "polia_motor": s.polia_motor,
+                "correia": s.correia,
+                "rpm_motor": s.rpm_motor,
+                "banco2": (
+                    {
+                        "polia_maquina": s.polia_maquina,
+                        "polia_motor": s.polia_motor,
+                        "correia": s.correia_banco2,
+                    }
+                    if s.correia_banco2 is not None
+                    else None
+                ),
+                "conjunto": {
+                    **origem,
+                    "posicao": s.posicao,
+                    "passagens": list(s.passagens),
+                    "modelo": s.modelo,
+                    "rpm_exigida": s.rpm_exigida,
+                    "potencia_kw": s.potencia_kw,
+                    "polos": polos,
+                    "carcaca": s.carcaca,
+                },
+            }
+            try:
+                item["setup"] = setup(ctx, corpo_setup)
+            except ErroEntrada as exc:
+                item["avisos"].append("; ".join(f"{k}: {v}" for k, v in exc.erros.items()))
+        out.append(item)
+    return {
+        "setups": out,
+        "ignoradas": list(r.ignoradas),
+        "avisos": list(r.avisos),
+        "parametros": {"correia": L, "polia_maquina": D, "rpm_motor": rpm, "polos": polos},
+    }
+
+
+# --------------------------------------------------------------------------- altura única (C4)
+
+METODOS_ALTURA = ("45", "horizontal")
+
+
+def motor_do_catalogo(ctx: Contexto, carcaca: str) -> tuple[str, Any] | str:
+    """Carcaça do catálogo ("250S/M", "160M") → (número, motor da base) ou o motivo.
+
+    Igual ao nome da base quando existe (160M → 160M); com mais de uma opção ("S/M"),
+    o **maior** (maior B, ex. 250S/M → 250M; 225S/M → 225M) — resposta do usuário na C4.
+    """
+    from tensorcad.conjunto import numero_carcaca
+
+    num = numero_carcaca(carcaca)
+    info = {c["carcaca"]: c for c in carcacas(ctx)}.get(num)
+    if info is None:
+        return f"chapa da carcaça {num} a preencher"
+    if not info["calculavel"]:
+        return f"chapa da carcaça {num} a preencher ({info['detalhe']})"
+    motores = [ctx.base.motores[m["motor_id"]] for m in info["motores"]]
+    exato = [m for m in motores if m.carcaca == carcaca]
+    if exato:
+        return num, exato[0]
+    letras = set(carcaca[len(num) :].replace("/", ""))
+    candidatos = [m for m in motores if set(m.carcaca[len(num) :]) <= letras] or motores
+    return num, max(candidatos, key=lambda m: (m.B, m.motor_id))
+
+
+def altura_conjunto(ctx: Contexto, corpo: Any) -> dict[str, Any]:
+    """Altura única do conjunto (C4).
+
+    Entradas: metodo ("45" ou "horizontal"), setups [{nome, carcaca (do catálogo),
+    posicao, R_min, R_max, banco2 {R2_min, R2_max} opcional}] e, no horizontal,
+    comprimento_tubo e invertido."""
+    from tensorcad import altura_conjunto as ac
+
+    if not isinstance(corpo, dict):
+        raise ErroEntrada({"(corpo)": "esperado um objeto JSON"})
+    erros: dict[str, str] = {}
+    metodo = str(corpo.get("metodo") or "")
+    if metodo not in METODOS_ALTURA:
+        erros["metodo"] = "escolha 45 ou horizontal"
+    brutos = corpo.get("setups")
+    if not isinstance(brutos, list) or not brutos:
+        erros["setups"] = "nenhum setup marcado"
+        brutos = []
+    comp = None
+    if metodo == "horizontal":
+        comp = _num(corpo, "comprimento_tubo", erros, obrigatorio=True, positivo=True)
+    lidos: list[tuple[str, str, str, float, float, banco_duplo.ConfigBancoDuplo | None]] = []
+    for i, s in enumerate(brutos):
+        if not isinstance(s, dict):
+            erros[f"setups[{i}]"] = "esperado um objeto"
+            continue
+        sub: dict[str, str] = {}
+        r_min = _num(s, "R_min", sub, obrigatorio=True, positivo=True)
+        r_max = _num(s, "R_max", sub, obrigatorio=True, positivo=True)
+        b2 = None
+        if isinstance(s.get("banco2"), dict):
+            r2a = _num(s["banco2"], "R2_min", sub, obrigatorio=True, positivo=True)
+            r2b = _num(s["banco2"], "R2_max", sub, obrigatorio=True, positivo=True)
+            if r2a is not None and r2b is not None:
+                b2 = banco_duplo.ConfigBancoDuplo(r2a, r2b, ctx.dy_banco2)
+        erros.update({f"setups[{i}].{k}": v for k, v in sub.items()})
+        if not sub and r_min is not None and r_max is not None:
+            lidos.append(
+                (
+                    str(s.get("nome") or f"setup {i + 1}"),
+                    str(s.get("carcaca") or ""),
+                    str(s.get("posicao") or "simples"),
+                    r_min,
+                    r_max,
+                    b2,
+                )
+            )
+    if erros:
+        raise ErroEntrada(erros)
+
+    cfg = ConfigProjeto(y_piso=ctx.y_piso, x_tubo=ctx.x_tubo)
+    par = None
+    if metodo == "horizontal":
+        assert comp is not None
+        try:
+            fixos = carregar_parametros_th(ctx.dir_padroes)
+        except FileNotFoundError:
+            fixos = {}
+        par = th.ParametrosTH(
+            comprimento_tubo=comp,
+            invertido=bool(corpo.get("invertido")),
+            x_linha=ctx.x_tubo,
+            y_laje=ctx.y_piso,
+            **fixos,
+        )
+    itens = []
+    excluidos = []
+    motores: dict[str, str] = {}
+    for nome, carc, posicao, r_min, r_max, b2 in lidos:
+        achado = motor_do_catalogo(ctx, carc) if carc else "sem carcaça"
+        if isinstance(achado, str):
+            excluidos.append({"nome": nome, "motivo": achado})
+            continue
+        num, motor = achado
+        motores[nome] = motor.motor_id
+        if par is None:
+            chapa, ranhuras = ctx.padroes.linhas[num].como_padrao()
+            e = EntradaCaso(
+                nome,
+                motor,
+                chapa,
+                {r.ranhura_n: r.como_ranhura(motor.carcaca) for r in ranhuras},
+                r_min,
+                r_max,
+            )
+            itens.append(ac.item_45(nome, posicao, e, cfg, b2))
+        else:
+            e_th = th.EntradaTH(nome, motor, r_min, r_max, banco2=b2)
+            itens.append(ac.item_horizontal(nome, posicao, e_th, par, ctx.dy_banco2))
+    r = ac.resolver(metodo, itens)  # type: ignore[arg-type]
+    return {
+        "metodo": metodo,
+        "altura": r.altura,
+        "folga_minima": r.folga_minima,
+        "unidade_folga": "mm" if metodo == "45" else "relativa",
+        "faixas": [list(f) for f in r.faixas],
+        "ok": r.ok,
+        "mensagem": r.mensagem,
+        "setups": [
+            {
+                "nome": s.nome,
+                "posicao": s.posicao,
+                "motor_id": motores.get(s.nome),
+                "folga": s.folga,
+                "altura_propria": s.altura_propria,
+                "folga_propria": s.folga_propria,
+                "limitante": s.limitante,
+                "detalhe_mm": s.detalhe,
+            }
+            for s in r.por_setup
+        ],
+        "excluidos": excluidos,
+    }

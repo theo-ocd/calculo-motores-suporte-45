@@ -4,13 +4,13 @@ Toda suposição adotada no código fica registrada aqui. Itens marcados TODO ge
 aviso em tempo de execução quando afetam um cálculo.
 
 Fonte das pendências: `data/pendencias.csv` (também na aba `pendencias` da planilha).
-Os IDs P1–P7 abaixo devem ficar sincronizados com o CSV (verificado em teste).
+Os IDs abaixo devem ficar sincronizados com o CSV (verificado em teste).
 
 | id | Item | Impacto | Status |
 |----|------|---------|--------|
 | P1 | Confirmar carcaça do motor do desenho (160?) e e_apoio=20 mm | h de todos os casos | ABERTO |
 | P2 | Confirmar lado das folgas 9 e 49 (ranhura 1 = lado do centro do arco?) | u_ini/u_fim e status | RESOLVIDO |
-| P3 | Medir u_fim da ranhura 1, u_ini da ranhura 2 e largura real das ranhuras | Desenho CAD | PARCIAL (falta largura) |
+| P3 | Medir u_fim da ranhura 1, u_ini da ranhura 2 e largura real das ranhuras | Desenho CAD | RESOLVIDO (chapas 160–250 medidas) |
 | P4 | Curso da ranhura (~49 mm) menor que o necessário R2086→R2161 (~83 mm) | Projeto da chapa | RESOLVIDO (chapa real: 155 mm) |
 | P5 | Catálogo de motores (AC, HD, L, massa) — fabricante a definir | Desenho e interferência | ABERTO |
 | P6 | Coordenadas X_O_cad/Y_O_cad do centro do arco | Exportação CAD | ABERTO |
@@ -27,6 +27,7 @@ Os IDs P1–P7 abaixo devem ficar sincronizados com o CSV (verificado em teste).
 | P17 | Tubo horizontal invertido: qual ponto do tubo é o fixo de projeto e de onde se mede 1120 (fundo da laje → fundo da chapa?) | Tubo horizontal — motor invertido | RESOLVIDO (altura do tubo recomendada pelo cálculo, mesmo ponto de referência, invertido com carcaça 180) |
 | P18 | Tubo horizontal: x medido de onde (linha de centro?) e interferência = chapa com A + 75 dentro do comprimento do tubo? | Tubo horizontal — limites em x | RESOLVIDO (x da linha de centro, chapa A + 75 dentro do curso do tubo) |
 | P19 | Tubo horizontal: critério da altura recomendada e da posição (g, x) em cada tensão | Tubo horizontal — altura recomendada | RESOLVIDO (x ≥ 0 sem trocar de lado, folga relativa divide o tensionamento entre g e x) |
+| P20 | Ranhura × furo K: a largura da ranhura deve ser ≥ furo K do pé (regra atual) ou ≥ diâmetro do parafuso (K15→M12, K19→M16, K24→M20)? | 45° — status INCOMPATIVEL de 160, 200 e 250 | RESOLVIDO (ignorar: a largura da ranhura não entra no cálculo) |
 
 Pendência do repositório (fora do CSV): licença (LICENSE provisório, TODO).
 
@@ -70,7 +71,7 @@ Substitui S2, S3, S4 e S5 acima:
 ## Suposições adotadas (F3 — ranhuras)
 
 - **S9 — Sem ranhuras cadastradas** para (chapa, carcaça): status OK com AVISO e folgas
-  vazias (não há como verificar). Ordem de verificação: carcaça → largura < K → folgas.
+  vazias (não há como verificar). Ordem de verificação: carcaça → folgas (a largura da ranhura não entra — P20).
 - **S10 — Calibração**: as folgas medidas determinam apenas `u_ini` da ranhura 1 e
   `u_fim` da ranhura 2 (únicas pontas usadas no cálculo). O comprimento de cada
   ranhura é opcional; sem ele as pontas internas ficam vazias (TODO, pendência P3).
@@ -120,3 +121,93 @@ Atrás do switch: desligado, nada muda. Detalhes em docs/banco_duplo.md.
 
 Roteiro em docs/tubo_horizontal.md. T0: definições confirmadas e P11–P18 respondidas. A altura do tubo funciona como o H do
 45°: entrada opcional, com faixa admissível e altura recomendada pelo cálculo.
+
+## Setups em conjunto — C3 (branch feature/sc-c3-gerar)
+
+Regras confirmadas na C0 (docs/setups_conjunto.md). Decisões de implementação da C3, para
+conferência:
+
+- **Nome do setup** vem da passagem: espaços viram "-" e pontos saem ("C1A gr." → `C1A-gr`);
+  par com um motor junta as duas com "+" (`C1A+C2A`). O sufixo `-<d>-<L>` continua igual.
+- **Polia da máquina manual:** a API do setup deixou de recusar polia da máquina fora da
+  lista (resposta 4 da rodada 1: entrada manual para máquina fora do padrão). A polia do
+  motor continua presa às 14 da lista.
+- **Par com dois motores:** o motor da primeira linha guarda o R calculado com `L + 1000`
+  como R_min/R_max e é marcado `posicao = banco2`. **Resposta (C4):** esse motor é
+  posicionado em relação a **O2** (só o arco do banco 2 vale para ele).
+- **Par com RPM diferentes** (não deveria acontecer): usa a maior e avisa.
+- **Par em que só uma linha tem acionamento:** vira setup único na posição da linha (1ª =
+  banco 2 com `L + 1000`), com aviso.
+- **Polia trocada abaixo do limite de 2 %:** aceita, com aviso (a troca é do usuário).
+- Carcaça "S/M" do catálogo ("250S/M", "225S/M"). **Resposta (C4):** o layout usa o
+  **maior** (250M, 225M).
+- Botão "importar conjunto (PDF)…" ficou maior, em largura total e no verde do app
+  (preenchido), separado dos botões da biblioteca (pedido após o teste da v0.6.51).
+- Seleção por linha (confirmada): caixa em cada linha com setup; todas marcadas ao ler o
+  PDF; o par com um motor marca e desmarca as duas linhas juntas; "gerar" e "salvar" usam
+  só as marcadas.
+
+## Setups em conjunto — C4 (branch feature/sc-c4-altura)
+
+Decisões de implementação, para conferência:
+
+- **Motor da base:** a base só tem os motores de referência IEC 4 polos (um ou dois por
+  carcaça). As medidas da chapa/pé dependem da carcaça (IEC 60072), não dos polos, então o
+  motor 6 polos do PDF usa o IEC da mesma carcaça. "S/M" → o de maior B (confirmado: maior).
+- **Horizontal:** comprimento do tubo e motor invertido são os mesmos para o conjunto todo.
+- **Folga do conjunto:** a mesma de cada caso (mm no 45°, relativa no horizontal); a
+  altura maximiza a menor delas. Setup que não cabe nem sozinho aparece com folga própria
+  negativa e impede a faixa.
+- **Cálculo sob demanda** (botão), não a cada tecla: leva ≈ 3 s com 8 setups.
+
+## Setups em conjunto — C5 (branch feature/sc-c5-saidas)
+
+Respostas do usuário: projeto novo; caso "banco 2 (O2)"; aba CONJUNTO; projeto com nome do
+PDF. Decisões de implementação, para conferência:
+
+- A altura única vai arredondada a 0,1 mm para o campo de altura do projeto.
+- A aba CONJUNTO guarda os valores do momento em que o conjunto foi levado ao layout (não
+  recalcula se os casos forem editados depois).
+- Caso a partir de O2 e tensionamento para banco duplo não se combinam (erro no caso).
+- Correção na exportação: banco duplo só nos casos com R2 (era em todos com o switch
+  ligado, o que recusava projetos mistos).
+- Nenhum caso pode se chamar CONJUNTO num projeto que veio de um conjunto (nome da aba).
+
+### Correção pós-teste — folga em mm na altura única (tubo horizontal)
+
+Pedido do usuário: ver em mm quanto sobra de rosca/curso na altura única. **Só
+apresentação; o critério da altura não mudou** (continua a folga relativa, P19).
+
+- Tabela da altura (só horizontal): "g 0 % / 3 % (mm)", "folga da porca (mm)" =
+  min(g − g_min, g_max − g) e "folga em x (mm)" = min(x, x_max − x), a menor entre 0 % e
+  3 %, com a tensão que limita entre parênteses (ex.: "21,0 (3 %)"); a coluna de critério
+  passou a "folga relativa" (1 = meio do curso, 0 = no limite; em mm, relativa × 60 no g e
+  relativa × x_max/2 no x). 45° sem mudança.
+- Mesmas colunas na aba CONJUNTO do .xlsx (g 0 %, g 3 %, folga da porca e tensão, folga em
+  x e tensão) antes da folga relativa; no 45° a coluna da folga passa a dizer "(mm)".
+- Os valores em mm são os da altura única exata (não arredondada a 0,1 mm).
+
+### Correção pós-teste — polia da máquina e rpm do motor por linha (C3)
+
+Pedido do usuário: a polia da máquina e o rpm do motor passam a ser escolhidos em cada
+linha da tabela; o formulário fica só com a correia comum.
+
+- Linha sem valor próprio: polia da máquina 355 (1º valor de `transmissao.csv`) e rpm do
+  motor do PDF ("PDF (1.200)" na lista). rpm só da lista WEG 60 Hz; polia da máquina livre
+  (> 0), como antes.
+- Par com um motor: o valor vale para as duas linhas (como a polia do motor).
+- PDF sem rpm: não é mais erro do formulário; cada linha mostra "rpm do motor não lido no
+  PDF: escolha na linha" e não gera setup até escolher.
+- A polia automática do motor é refeita com a polia da máquina e o rpm da linha.
+- Aba CONJUNTO: colunas "polia máquina" e "rpm motor" por setup; o bloco de parâmetros
+  mostra os padrões.
+
+### Correção pós-teste — aba Layout e biblioteca
+
+- **Layout:** a lista "Setups (biblioteca)" saiu de entre os casos e o "Caso ativo" e foi
+  para baixo do formulário (antes de "Carcaças"). "+ novo caso" não leva mais o formulário
+  para baixo de todos os setups.
+- **Limpar biblioteca** (aba Setups, pedido do usuário): apaga todos os setups da
+  biblioteca deste navegador para recomeçar outro projeto, após confirmação que lembra de
+  salvar o .json antes. Os casos já criados guardam a sua cópia do setup e ficam como estão
+  (aparecem com o aviso de setup fora da biblioteca, como ao abrir em outro computador).

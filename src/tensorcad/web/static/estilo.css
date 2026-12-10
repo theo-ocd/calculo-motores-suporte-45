@@ -375,3 +375,65 @@ input[readonly] { opacity: .75; cursor: not-allowed; border-style: dashed; }
   padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; }
 .tutorial-botoes button.principal { border-color: var(--acento); color: var(--acento); }
 .tutorial-botoes button:disabled { opacity: .4; cursor: default; }
+
+/* ---- importar conjunto (sobreposição) ---- */
+.sobreposicao {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center;
+  padding: 24px 16px; background: rgba(6, 10, 12, .72); overflow: auto;
+}
+.sobreposicao[hidden] { display: none; }
+.sobreposicao-caixa {
+  width: min(1100px, 100%); background: var(--painel); border: 1px solid var(--borda);
+  border-top: 2px solid var(--acento); border-radius: var(--raio); padding: 12px 16px 16px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.sobreposicao-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sobreposicao-topo h2 { margin: 0; }
+.resumo-conjunto { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); column-gap: 24px; }
+.resumo-conjunto:empty { display: none; }
+.conjunto-erro { padding: 6px 10px; border-left: 4px solid var(--erro); background: var(--painel-2); color: var(--erro); }
+.conjunto-erro[hidden] { display: none; }
+.lista-avisos { margin: 0; padding-left: 18px; color: var(--alerta); }
+.lista-avisos:empty { display: none; }
+.tabela-rolagem { max-height: 60vh; overflow: auto; border: 1px solid var(--borda); border-radius: var(--raio); }
+.tabela-conjunto { width: 100%; }
+.tabela-conjunto th { position: sticky; top: 0; background: var(--painel-2); }
+.tabela-conjunto th, .tabela-conjunto td { text-align: left; }
+.tabela-conjunto th.num, .tabela-conjunto td.num { text-align: right; }
+.tabela-conjunto tr.sem-acionamento td { color: var(--txt-2); }
+.tabela-conjunto tr.par-duplo td:first-child { border-left: 3px solid var(--banco2); }
+.resumo-conjunto dd { white-space: nowrap; }
+.linha-parametros { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; }
+.linha-parametros[hidden] { display: none; }
+.tabela-conjunto select, .tabela-conjunto input { padding: 2px 4px; font: 12px var(--mono); min-width: 0; }
+.tabela-conjunto input { width: 7ch; }
+.tabela-conjunto td.aviso-linha { color: var(--alerta); }
+.tabela-conjunto td.desvio-neg { color: var(--alerta); }
+.sobreposicao-caixa { width: min(1480px, 100%); }
+.tabela-conjunto td { white-space: nowrap; }
+.tabela-conjunto td:last-child { white-space: normal; min-width: 220px; }
+
+/* botão de importar o PDF do conjunto: destacado dos botões da biblioteca */
+.botao-importar {
+  display: block; width: 100%; margin: 12px 0 4px; padding: 10px 12px;
+  background: var(--acento); color: #071012; border: 0; border-radius: var(--raio);
+  font: 600 14px var(--fonte); cursor: pointer; text-align: center;
+}
+.botao-importar:hover { filter: brightness(1.12); }
+.botao-importar:focus-visible { outline: 2px solid var(--txt); outline-offset: 2px; }
+.tabela-conjunto .sel { width: 28px; text-align: center; }
+.tabela-conjunto .sel input { width: auto; margin: 0; accent-color: var(--acento); }
+.tabela-conjunto tr.desmarcada td:not(.sel) { opacity: .45; }
+.conjunto-altura { margin-top: 14px; border-top: 1px solid var(--borda); padding-top: 10px; }
+.conjunto-altura h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--acento); }
+.conjunto-altura .linha-parametros { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; }
+.conjunto-altura [hidden] { display: none !important; }
+.conjunto-altura .seletor-layout { display: flex; gap: 12px; border: 0; padding: 0; margin: 0; }
+.conjunto-altura-msg { margin: 8px 0; font-family: var(--mono); }
+.conjunto-altura-msg.ok { color: var(--ok); }
+.conjunto-altura-msg.falha { color: var(--alerta); }
+.tabela-conjunto tr.limitante td { font-weight: 700; color: var(--alerta); }
+.info-centro { border: 1px solid var(--banco2); color: var(--banco2); border-radius: var(--raio); padding: 6px 8px; margin: 4px 0 10px; font-size: 12px; }
+.info-centro[hidden] { display: none; }
+
+.botao-mini.perigo:not(:disabled):hover { border-color: var(--erro); color: var(--erro); }
