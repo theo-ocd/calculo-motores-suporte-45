@@ -37,6 +37,7 @@ def main() -> None:
             f"--add-data={RAIZ / 'data'}{os.pathsep}data",
             "--collect-submodules=tensorcad",
             "--collect-data=tensorcad",  # página da interface web (web/static)
+            "--collect-data=pdfminer",  # tabelas de fontes (cmap) da leitura de PDF
             "--exclude-module=ezdxf",
             "--exclude-module=matplotlib",
             "--exclude-module=tkinter",

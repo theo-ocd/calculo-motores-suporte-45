@@ -97,11 +97,24 @@ tela atual (que não muda):
 Respostas do usuário às perguntas abaixo e um **PDF de exemplo** no repositório
 (`data/exemplos/`), para os testes de leitura.
 
-### C1: Leitura do PDF
-Extrair do PDF a tabela de motores (carcaça/modelo, potência, rpm, polia, velocidade da
-máquina…) para uma estrutura tipada. Precisa de uma biblioteca de PDF nova (ex. `pypdf` ou
-`pdfplumber`), que também entra no build do `.exe`. Linhas que não forem lidas com
-segurança aparecem marcadas para revisão manual; nada é inventado.
+### C1: Leitura do PDF — feita
+- `tensorcad/raiacao.py` (núcleo puro): recebe as palavras posicionadas e devolve cabeçalho
+  (cliente, cidade, diagrama, data, observação, Hz e polos → rpm síncrona) e uma linha por
+  passagem: modelo (sem espaços: "M D D Q" → MDDQ), passagem, RPM exigida, potência (kW),
+  `duplo` (MDDQ/MDDZ) e se RPM/kW vieram de **célula mesclada**.
+- Colunas achadas pelo título vertical (Modelo, Passagem, RPM, Motor / kW); o resto é
+  ignorado. A tabela termina na legenda ("Posição:").
+- Célula mesclada: valor centrado entre duas linhas vale para as duas (marcado).
+- Valor ilegível fica vazio e gera aviso; nada é inventado. Sem as colunas obrigatórias o PDF
+  é recusado ("não parece uma Tabela de Raiação").
+- `tensorcad/leitor_pdf.py` (I/O): abre o PDF (arquivo ou bytes) com `pdfplumber`.
+- Linha de comando: `tensorcad ler-pdf <arquivo.pdf>` mostra o que foi lido.
+- Testes com `tests/dados/raiacao_sintetica.pdf` (dados fictícios, gerado por
+  `gerar_raiacao_sintetica.py`): banco simples, banco duplo com RPM e kW mesclados, par duplo
+  com kW separados e RPM mesclada, letras espaçadas e linha sem acionamento. O PDF real
+  enviado também é lido sem erro (21 linhas), mas não está no repositório.
+- Dependências: `pdfplumber` (também no `.exe`, testado no CI com o PDF sintético) e
+  `reportlab` (só para gerar o PDF dos testes).
 
 ### C2: Botão "importar conjunto"
 Tela do conjunto aberta pelo botão na aba Setups. O setup individual não muda.
