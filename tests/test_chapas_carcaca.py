@@ -83,7 +83,7 @@ def test_loader_erros_e_avisos(tmp_path: Path) -> None:
     ok = "200;45;0;700;380;45;150;150;150;100;;MEDIDO;"
     pad = carregar_padroes(_arquivo(tmp_path, ";;;;;;;;;;;TODO;", ok))
     assert "CH-200" in pad.chapas
-    assert any(a.campo == "largura_ranhura" and a.linha == 3 for a in pad.avisos)
+    assert not any(a.campo == "largura_ranhura" for a in pad.avisos)  # P20: só informativa
     with pytest.raises(ErroCarga) as exc:
         carregar_padroes(_arquivo(tmp_path, ok, ok, "225;45;0;700;380;45;150;150;100;100;;MEDIDO;"))
     txt = str(exc.value)
@@ -91,11 +91,11 @@ def test_loader_erros_e_avisos(tmp_path: Path) -> None:
     assert "linha 4" in txt and "cotas não fecham" in txt
 
 
-def test_largura_vazia_nao_bloqueia_mas_avisa() -> None:
+def test_largura_vazia_nao_bloqueia_nem_avisa() -> None:
     cc = ChapaCarcaca(**BASE, comprimento_ranhura=150, dist_entre_ranhuras=150)
     chapa, rs = cc.como_padrao()
     ranhuras = {r.ranhura_n: r.como_ranhura("200L") for r in rs}
     m = Motor(motor_id="M", carcaca="200L", H=200, A=318, K=19)
     av = rn.avaliar(-375, m, chapa.como_chapa(), ranhuras)  # centro entre as ranhuras
     assert av.status is Status.OK
-    assert any("largura da ranhura não informada" in x for x in av.mensagens)
+    assert not any("largura" in x for x in av.mensagens)

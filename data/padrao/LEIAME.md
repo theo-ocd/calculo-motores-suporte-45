@@ -43,7 +43,7 @@ A tolerância é de 0,5 mm. Se a soma não fechar, o programa indica erro na lin
 | comprimento_ranhura | não* | comprimento de cada ranhura, ao longo da chapa |
 | dist_entre_ranhuras | não* | do fim da ranhura 2 ao início da ranhura 1 (vão entre elas) |
 | dist_ranhura_topo | sim | do fim da ranhura 1 até a ponta alta da chapa |
-| largura_ranhura | não | largura da ranhura; se vazia, a verificação com o furo K do motor não é feita (gera aviso) |
+| largura_ranhura | não | largura da ranhura (informativa, não entra no cálculo — P20) |
 | origem | sim | MEDIDO, CALCULADO, HIPOTESE ou TODO |
 | observacao | não | texto livre |
 
@@ -70,8 +70,8 @@ Fonte: planilha `medidas_chapas_45` preenchida pelo usuário; a CH-180 vem do de
 (dx 358,44 e dy 45 validados pelas folgas 16 e 41 em H = 1646). Na 250 a ponta baixa L fica
 11,93 abaixo do centro do tubo (dy negativo).
 
-Com a regra atual (largura da ranhura ≥ furo K do pé do motor), 160 (14 < 15), 200 (18 < 19)
-e 250 (22 < 24) saem INCOMPATIVEL. A regra está em revisão (pendência P20).
+A largura da ranhura é só informativa: não entra no cálculo nem é comparada com o furo K do
+pé do motor (pendência P20, decisão do usuário).
 
 ## tubo_horizontal.csv (layout tubo horizontal, T0)
 

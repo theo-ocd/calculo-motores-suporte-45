@@ -61,9 +61,9 @@ def test_ajuste_muda_resultado(ctx) -> None:
     r = api.calcular(ctx, {**BASE, "ajustes": {"motor": {"A": "289"}}})
     assert r["em_informada"][0]["folga_neg"] == pytest.approx(16.30 - 5, abs=0.01)
     assert r["motor"]["A"] == 289
-    # largura informada menor que K → INCOMPATIVEL
+    # largura da ranhura é só informativa (P20): não muda o status
     r = api.calcular(ctx, {**BASE, "ajustes": {"chapa": {"largura_ranhura": 12}}})
-    assert r["status"] == "INCOMPATIVEL"
+    assert r["status"] == "OK"
     # h depende da altura de eixo e do apoio
     r = api.calcular(ctx, {**BASE, "ajustes": {"chapa": {"e_apoio": 10}, "motor": {"H": 170}}})
     assert r["h"] == 180
