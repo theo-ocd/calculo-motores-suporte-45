@@ -1,6 +1,8 @@
 carcaca;theta_deg;e_apoio;comprimento_chapa;dx_L_tubo;dy_L_tubo;dist_L_ranhura;comprimento_ranhura;dist_entre_ranhuras;dist_ranhura_topo;largura_ranhura;origem;observacao
+132;;;;;;;;;;;TODO;linha aberta: chapa da carcaça 132 a medir (não trava o cálculo)
 160;45;0;625;351;52;95;160;95;115;14;MEDIDO;planilha medidas_chapas_45 preenchida pelo usuário: 95 | 160 | 95 | 160 | 115 a partir da ponta baixa
 180;45;0;635;358.44;45;110;155;124;91;16;MEDIDO;desenho da chapa CH-180: 110 | 155 | 124 | 155 | 91 a partir da ponta baixa, dx/dy validados pelas folgas 16 (0 %) e 41 (3 %) em H 1646, largura da ranhura informada pelo usuário
 200;45;0;681;372.60;30.50;106;176;142;81;18;MEDIDO;planilha medidas_chapas_45 preenchida pelo usuário: 106 | 176 | 142 | 176 | 81 a partir da ponta baixa
 225;45;0;756;330;30;139;175;181;86;20;MEDIDO;planilha medidas_chapas_45 preenchida pelo usuário: 139 | 175 | 181 | 175 | 86 a partir da ponta baixa
 250;45;0;767;372.56;-11.93;98;180;226;83;22;MEDIDO;planilha medidas_chapas_45 preenchida pelo usuário: 98 | 180 | 226 | 180 | 83 a partir da ponta baixa, L 11,93 abaixo do centro do tubo
+280;;;;;;;;;;;TODO;linha aberta: chapa da carcaça 280 a medir (não trava o cálculo)

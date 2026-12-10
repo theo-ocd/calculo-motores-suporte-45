@@ -105,3 +105,16 @@ Em x, medido da linha de centro, o motor desloca junto com a chapa ao longo do t
 chapa ocupa `A + acrescimo_furacao` e precisa caber no curso:
 `|x| + (A + acrescimo_furacao)/2 ≤ comprimento_tubo / 2`.
 
+
+## motores_potencia.csv (setups em conjunto, C0)
+
+Potência × polos → carcaça, para achar a carcaça do motor a partir da linha do PDF
+(`Motor / kW` e o título da coluna, ex. "60 Hz / 6 polos"). Uma linha por potência:
+`polos;potencia_kw;carcaca;origem;observacao`.
+
+- Hoje só **6 polos** (VI polos do catálogo técnico WEG W22, print enviado pelo usuário).
+  Ex.: 37 kW → 225S/M, **45 kW → 250S/M**, 75 kW → 280S/M.
+- A carcaça vem como no catálogo (`225S/M`, `132M/L`). A chapa é escolhida pelo número
+  (225 → CH-225).
+- Carcaças sem chapa medida (132, 280) têm linha aberta em `chapas_carcaca.csv`: geram aviso
+  "a preencher" e não travam o cálculo das demais.

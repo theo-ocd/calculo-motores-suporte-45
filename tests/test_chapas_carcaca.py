@@ -73,7 +73,9 @@ def test_tolerancia_de_meio_milimetro() -> None:
 def test_tabela_do_repositorio() -> None:
     pad = carregar_padroes(Path(__file__).resolve().parents[1] / "data" / "padrao")
     assert list(pad.chapas) == ["CH-160", "CH-180", "CH-200", "CH-225", "CH-250"]
-    assert not [a for a in pad.avisos if "a preencher" in a.mensagem]
+    # 132 e 280: linhas abertas para medir, não travam o cálculo (só aviso)
+    a_preencher = [a for a in pad.avisos if "a preencher" in a.mensagem]
+    assert [a.mensagem.split()[1] for a in a_preencher] == ["132", "280"]
     # medidas preenchidas: soma da cadeia = comprimento da chapa
     for ch in pad.chapas.values():
         assert ch.como_chapa() is not None
