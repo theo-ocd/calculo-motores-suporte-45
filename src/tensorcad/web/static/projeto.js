@@ -21,7 +21,7 @@ const Projeto = (() => {
 
   function casoVazio(nome) {
     return { caso_id: nome, carcaca: primeiraCarcaca(), motor_id: null, R_min: "", R_max: "",
-      R2_min: "", R2_max: "", ajustes: { chapa: {}, motor: {} }, _status: "" };
+      R2_min: "", R2_max: "", ajustes: { chapa: {}, motor: {} }, centro: "O1", _status: "" };
   }
   function horizontalVazio() {
     return { altura_tubo: "", comprimento_tubo: "", invertido: false, ativo: 0, casos: [casoVazio("th-1")] };
@@ -99,6 +99,7 @@ const Projeto = (() => {
     $("comprimento-tubo").value = texto(p.horizontal.comprimento_tubo);
     $("motor-invertido").checked = Boolean(p.horizontal.invertido);
     const c = ativo();
+    $("info-centro").hidden = c.centro !== "O2";
     $("caso_id").value = c.setup ? baseDoNome(c) : c.caso_id;
     aplicarTravas(c);
     $("R_min").value = texto(c.R_min);
@@ -192,6 +193,41 @@ const Projeto = (() => {
     L().ativo = L().casos.length - 1;
     carregarNoFormulario();
     aviso(`caso ${c.caso_id} criado do setup (R ${c.R_min} / ${c.R_max} travados)`);
+  }
+
+  // ---------------------------------------------------------------- conjunto (C5)
+  // Projeto novo a partir do conjunto: um caso por setup, altura única e layout do método.
+  function deConjunto(d) {
+    lerFormulario();
+    const atuais = p.casos.filter((c) => c.R_min || c.R_max).length +
+      p.horizontal.casos.filter((c) => c.R_min || c.R_max).length;
+    if (atuais) {
+      const msg =
+        `Criar o projeto "${d.nome}" com ${d.casos.length} caso(s) do conjunto?\n\n` +
+        `O projeto atual "${p.nome}" (${atuais} caso(s) preenchido(s)) será substituído neste navegador.\n` +
+        "Para guardá-lo, cancele e use \"salvar .json\" ou \"exportar .xlsx\" antes.";
+      if (!window.confirm(msg)) return false;
+    }
+    const novo = novoProjeto();
+    novo.nome = d.nome;
+    novo.layout = d.layout;
+    novo.banco_duplo = d.casos.some((c) => c.R2_min || c.R2_max);
+    novo.conjunto = d.conjunto;
+    const casos = d.casos.map((x) => ({ ...casoVazio(x.caso_id), ...x, ajustes: { chapa: {}, motor: {} }, _status: "" }));
+    if (d.layout === "horizontal") {
+      novo.horizontal.altura_tubo = texto(d.altura);
+      novo.horizontal.comprimento_tubo = texto(d.comprimento_tubo);
+      novo.horizontal.invertido = Boolean(d.invertido);
+      novo.horizontal.casos = casos;
+    } else {
+      novo.cota = texto(d.altura);
+      novo.casos = casos;
+    }
+    p = novo;
+    carregarNoFormulario();
+    atualizarStatusTodos();
+    aviso(`projeto ${p.nome} criado do conjunto: ${casos.length} caso(s), altura ${texto(d.altura)}`);
+    return true;
   }
 
   function errosLocais() {
@@ -302,6 +338,7 @@ const Projeto = (() => {
       ajustes: { chapa: grupo(c.ajustes?.chapa), motor: grupo(c.ajustes?.motor) },
       g_manual: Array.isArray(c.g_manual) && c.g_manual.some((v) => v !== null) ? c.g_manual : null,
       setup: c.setup || null,
+      centro: c.centro === "O2" ? "O2" : "O1",
     }));
   }
   function serializar() {
@@ -320,6 +357,7 @@ const Projeto = (() => {
         invertido: Boolean(h.invertido),
         casos: serializarCasos(h.casos),
       },
+      ...(p.conjunto ? { conjunto: p.conjunto } : {}),
     };
   }
   function normalizarCasos(casos, prefixo) {
@@ -337,6 +375,7 @@ const Projeto = (() => {
         ? [0, 1].map((k) => (c.g_manual[k] === null || c.g_manual[k] === undefined ? null : Number(c.g_manual[k])))
         : null,
       setup: c.setup && typeof c.setup === "object" && c.setup.sufixo ? c.setup : null,
+      centro: c.centro === "O2" ? "O2" : "O1",
       _status: "",
     }));
   }
@@ -365,6 +404,7 @@ const Projeto = (() => {
         ativo: indice(h.ativo, casosH.length),
         casos: casosH,
       },
+      ...(obj.conjunto && typeof obj.conjunto === "object" ? { conjunto: obj.conjunto } : {}),
     };
   }
 
@@ -542,6 +582,8 @@ const Projeto = (() => {
     iniciar,
     aviso,
     casoDeSetup,
+    deConjunto,
+    centro: () => (p && ativo().centro === "O2" ? "O2" : "O1"),
     verificarSetup,
     gManual,
     definirGManual,

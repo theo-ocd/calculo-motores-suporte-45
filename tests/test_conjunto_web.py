@@ -279,3 +279,67 @@ def test_altura_unica_no_navegador(ctx) -> None:
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_levar_conjunto_para_o_layout(ctx) -> None:
+    """C5: projeto novo com um caso por setup, a altura única e os casos de banco 2 em O2."""
+    sync = pytest.importorskip("playwright.sync_api")
+    srv = servidor.iniciar_em_thread(ctx)
+    try:
+        with sync.sync_playwright() as p:
+            exe = os.environ.get("TENSORCAD_CHROMIUM")
+            nav = p.chromium.launch(executable_path=exe) if exe else p.chromium.launch()
+            try:
+                pg = nav.new_page(viewport={"width": 1500, "height": 1100})
+                erros: list[str] = []
+                dialogos: list[str] = []
+                pg.on("pageerror", lambda e: erros.append(str(e)))
+                pg.on("dialog", lambda d: (dialogos.append(d.message), d.accept()))
+                pg.goto(servidor.url_de(srv))
+                pg.wait_for_selector("#conexao[data-estado='ok']", timeout=10_000)
+                # projeto atual com um caso preenchido: pede confirmação para substituir
+                pg.fill("#R_min", "2086")
+                pg.fill("#R_max", "2161")
+                pg.click("#aba-setups")
+                pg.click("#btn-conjunto")
+                pg.set_input_files("#arquivo-conjunto", str(PDF))
+                pg.fill("#conjunto-correia", "5000")
+                pg.wait_for_function(
+                    "document.querySelector('#conjunto-resumo').textContent.startsWith('8 de 8')",
+                    timeout=10_000,
+                )
+                assert pg.locator("#btn-conjunto-layout").is_disabled()
+                pg.uncheck("#conjunto-linhas tr[data-indice='5'] input[type=checkbox]")
+                pg.click("#btn-conjunto-altura")
+                pg.wait_for_selector("#conjunto-altura-tabela:not([hidden])", timeout=30_000)
+                pg.click("#btn-conjunto-layout")
+                pg.wait_for_function("document.body.dataset.aba === 'layout'", timeout=10_000)
+                assert len(dialogos) == 1 and "será substituído" in dialogos[0]
+                assert pg.locator("#conjunto").is_hidden()
+                assert pg.input_value("#nome-projeto") == "00000-PFD-0000_Moinho Teste"
+                proj = pg.evaluate("Projeto.serializar()")
+                assert proj["layout"] == "inclinado_45" and 1600 < proj["cota"] < 1640
+                casos = {c["caso_id"]: c for c in proj["casos"]}
+                assert list(casos) == [
+                    "T1-180-6000",
+                    "T2-180-5000",
+                    "T3-170-5000",
+                    "T4-170-5000",
+                    "C1B-170-6000",
+                    "C2B-170-5000",
+                ]
+                assert casos["T1-180-6000"]["centro"] == "O2"
+                assert casos["T2-180-5000"]["centro"] == "O1"
+                assert casos["T1-180-6000"]["motor_id"] == "IEC-200L-4P"
+                assert casos["T1-180-6000"]["setup"]["sufixo"] == "-180-6000"
+                assert proj["conjunto"]["metodo"] == "45" and len(proj["conjunto"]["setups"]) == 6
+                # caso ativo (T1): aviso de O2 e cálculo pelo O2
+                assert pg.locator("#info-centro").is_visible()
+                pg.locator("#lista-casos li", has_text="T2-").first.click()
+                pg.wait_for_function("document.querySelector('#info-centro').hidden")
+                assert erros == []
+            finally:
+                nav.close()
+    finally:
+        srv.shutdown()
+        srv.server_close()

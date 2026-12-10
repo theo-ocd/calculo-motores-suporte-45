@@ -187,6 +187,7 @@
           </div>
           <label class="so-conj-horizontal" hidden><input type="checkbox" id="conjunto-invertido"> motor invertido</label>
           <button type="submit" id="btn-conjunto-altura" class="botao-mini principal">calcular altura única</button>
+          <button type="button" id="btn-conjunto-layout" class="botao-mini" disabled title="Criar um projeto novo no Layout com um caso por setup e a altura única">levar para o layout (projeto novo)</button>
         </form>
         <p id="conjunto-altura-msg" class="conjunto-altura-msg" role="status"></p>
         <table id="conjunto-altura-tabela" class="tabela tabela-conjunto" hidden>
@@ -278,6 +279,7 @@
           <p id="aviso-setup" class="aviso-setup" hidden></p>
           <button type="button" id="btn-atualizar-setup" class="botao-mini" hidden>atualizar do setup</button>
         </div>
+        <p id="info-centro" class="info-centro" hidden>Banco 2 (motor sozinho): R_min e R_max a partir de <b>O2</b>, 540 acima de O1.</p>
         <div class="campo" data-campo="carcaca">
           <label for="carcaca">Carcaça</label>
           <select id="carcaca" name="carcaca" disabled><option>carregando…</option></select>

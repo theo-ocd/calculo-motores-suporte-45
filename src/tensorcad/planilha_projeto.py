@@ -11,7 +11,7 @@ import json
 import math
 import re
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any, BinaryIO
@@ -39,6 +39,7 @@ from tensorcad.projeto import (
 
 ABA_PROJETO = "PROJETO"
 ABA_ENTRADAS = "_entradas"
+NOTA_O2 = " — banco 2: R_min/R_max a partir de O2"
 ABA_ENTRADAS_TH = "_entradas_horizontal"  # casos do layout tubo horizontal (T6)
 TITULO = Font(bold=True, size=14)
 NEGRITO = Font(bold=True)
@@ -61,6 +62,8 @@ class EntradaPlanilha:
     banco_duplo: dict[str, Any] | None = None
     # setup de transmissão de origem (cópia dos dados; R e sufixo travados) — opcional
     setup: dict[str, Any] | None = None
+    # centro dos raios R_min/R_max: "O1" ou "O2" (motor sozinho no banco 2, C5)
+    centro: str = "O1"
 
 
 CAMPOS_ENTRADA = tuple(EntradaPlanilha.__dataclass_fields__)
@@ -83,6 +86,18 @@ class EntradaHorizontal:
     g_manual: list[float | None] | None = None
     # setup de transmissão de origem (cópia dos dados) — opcional
     setup: dict[str, Any] | None = None
+    # centro dos raios R_min/R_max: "O1" ou "O2" (motor sozinho no banco 2, C5)
+    centro: str = "O1"
+
+
+def config_do_centro(
+    cfg: ConfigProjeto, centro: str, deslocamento_y: float = bd.DESLOCAMENTO_Y_PADRAO
+) -> ConfigProjeto:
+    """Raios a partir de O2 (deslocamento_y acima de O1) = mesmo cálculo com o piso
+    deslocamento_y mais abaixo do centro dos raios."""
+    if centro == "O2":
+        return replace(cfg, y_piso=cfg.y_piso + deslocamento_y)
+    return cfg
 
 
 def resolver_horizontal(
@@ -97,7 +112,7 @@ def resolver_horizontal(
         comprimento_tubo=ent.comprimento_tubo,
         invertido=ent.invertido,
         x_linha=cfg.x_tubo,
-        y_laje=cfg.y_piso,
+        y_laje=config_do_centro(cfg, ent.centro).y_piso,
         **(fixos or {}),
     )
     b2 = None
@@ -509,9 +524,10 @@ def escrever_aba_caso(
     ajustes: dict[str, Any] | None = None,
     banco: bd.AvaliacaoBancoDuplo | None = None,
     setup: dict[str, Any] | None = None,
+    centro: str = "O1",
 ) -> None:
     e = r.entrada
-    ws["A1"] = f"Caso {e.caso_id}"
+    ws["A1"] = f"Caso {e.caso_id}" + (NOTA_O2 if centro == "O2" else "")
     ws["A1"].font = TITULO
     lin = _bloco(
         ws,
@@ -847,11 +863,11 @@ def _grafico_folgas_th(ws: Worksheet, r: th.ResultadoTH, linha: int) -> int:
 
 
 def escrever_aba_horizontal(
-    ws: Worksheet, r: th.ResultadoTH, setup: dict[str, Any] | None = None
+    ws: Worksheet, r: th.ResultadoTH, setup: dict[str, Any] | None = None, centro: str = "O1"
 ) -> None:
     """Aba de um caso do layout tubo horizontal."""
     e, par = r.entrada, r.parametros
-    ws["A1"] = f"Caso {e.caso_id} — layout tubo horizontal"
+    ws["A1"] = f"Caso {e.caso_id} — layout tubo horizontal" + (NOTA_O2 if centro == "O2" else "")
     ws["A1"].font = TITULO
     lin = _bloco(
         ws,
@@ -1006,9 +1022,123 @@ def ler_entradas(caminho: Path) -> tuple[ConfigProjeto, list[EntradaPlanilha]]:
                 ajustes=json.loads(d["ajustes"]) if d.get("ajustes") else None,
                 banco_duplo=json.loads(d["banco_duplo"]) if d.get("banco_duplo") else None,
                 setup=json.loads(d["setup"]) if d.get("setup") else None,
+                centro=str(d.get("centro") or "O1"),
             )
         )
     return cfg, entradas
+
+
+ABA_CONJUNTO = "CONJUNTO"
+POSICOES_CONJUNTO = {
+    "simples": "simples",
+    "banco1": "banco 1",
+    "banco2": "banco 2 (O2)",
+    "duplo": "duplo (1 motor)",
+}
+COLUNAS_CONJUNTO = (
+    ("caso", "caso_id"),
+    ("passagens", "passagens"),
+    ("modelo", "modelo"),
+    ("banco", "posicao"),
+    ("RPM exigida", "rpm_exigida"),
+    ("kW", "potencia_kw"),
+    ("carcaça", "carcaca"),
+    ("motor", "motor_id"),
+    ("polia motor", "polia_motor"),
+    ("rpm máquina", "rpm_maquina"),
+    ("desvio %", "desvio"),
+    ("correia", "correia"),
+    ("correia banco 2", "correia_banco2"),
+    ("R_min", "R_min"),
+    ("R_max", "R_max"),
+    ("R2_min", "R2_min"),
+    ("R2_max", "R2_max"),
+    ("folga na altura única", "folga"),
+    ("limitante", "limitante"),
+)
+
+
+def escrever_aba_conjunto(ws: Worksheet, conjunto: dict[str, Any]) -> None:
+    """Resumo do conjunto (C5): PDF de origem, parâmetros, altura única e um setup por
+    linha. Os valores são os do momento em que o conjunto foi levado para o layout."""
+    cab = conjunto.get("cabecalho") or {}
+    par = conjunto.get("parametros") or {}
+    ws["A1"] = "Conjunto — " + " · ".join(
+        str(cab[k]) for k in ("diagrama", "observacao") if cab.get(k)
+    )
+    ws["A1"].font = TITULO
+    metodo = conjunto.get("metodo")
+    mm = metodo == "45"
+    faixas = conjunto.get("faixas") or []
+    lin = _bloco(
+        ws,
+        3,
+        "Tabela de Raiação (PDF)",
+        [
+            ("arquivo", conjunto.get("nome_arquivo")),
+            ("cliente", cab.get("cliente")),
+            ("diagrama", cab.get("diagrama")),
+            ("observação", cab.get("observacao")),
+            ("data", cab.get("data")),
+            (
+                "motor",
+                f"{cab.get('frequencia_hz')} Hz / {cab.get('polos')} polos"
+                if cab.get("polos")
+                else None,
+            ),
+        ],
+    )
+    lin = _bloco(
+        ws,
+        lin,
+        "Parâmetros comuns",
+        [
+            ("correia comum (L)", par.get("correia")),
+            ("polia da máquina Ø", par.get("polia_maquina")),
+            ("rpm do motor", par.get("rpm_motor")),
+        ],
+    )
+    lin = _bloco(
+        ws,
+        lin,
+        "Altura única do conjunto",
+        [
+            ("método", "tubo 45° (altura H)" if mm else "tubo horizontal (altura do tubo)"),
+            ("altura única", conjunto.get("altura")),
+            (
+                "folga mínima" + (" (mm)" if mm else " (relativa)"),
+                conjunto.get("folga_minima"),
+            ),
+            (
+                "faixa admissível",
+                "; ".join(f"{a:.2f} a {b:.2f}" for a, b in faixas) if faixas else "nenhuma",
+            ),
+            ("mensagem", conjunto.get("mensagem")),
+        ],
+    )
+    for j, (rot, _) in enumerate(COLUNAS_CONJUNTO, start=1):
+        c = ws.cell(lin, j, rot)
+        c.font = NEGRITO
+        c.fill = CINZA
+    for i, st in enumerate(conjunto.get("setups") or [], start=lin + 1):
+        for j, (_, chave) in enumerate(COLUNAS_CONJUNTO, start=1):
+            v = st.get(chave)
+            if chave == "passagens" and isinstance(v, list):
+                v = " + ".join(map(str, v))
+            elif chave == "posicao":
+                v = POSICOES_CONJUNTO.get(str(v), v)
+            elif chave == "desvio" and isinstance(v, int | float):
+                v = round(100 * v, 2)
+            elif chave == "limitante":
+                v = "sim" if v else None
+            c = ws.cell(i, j, v)
+            if isinstance(v, float):
+                c.number_format = FMT_MM
+    fim = lin + len(conjunto.get("setups") or []) + 2
+    for k, ex in enumerate(conjunto.get("excluidos") or []):
+        ws.cell(fim + k, 1, f"fora do cálculo: {ex.get('nome')} — {ex.get('motivo')}")
+    ws.column_dimensions["A"].width = 28
+    ws.column_dimensions["B"].width = 22
 
 
 def gerar_projeto(
@@ -1019,6 +1149,7 @@ def gerar_projeto(
     pad: Padroes,
     horizontais: Sequence[EntradaHorizontal] = (),
     fixos_th: dict[str, float] | None = None,
+    conjunto: dict[str, Any] | None = None,
 ) -> Path | BinaryIO:
     """Gera a planilha completa do projeto (PROJETO + uma aba por caso + _entradas).
     `caminho` pode ser um arquivo em memória (exportação pela interface). Os casos do
@@ -1027,17 +1158,25 @@ def gerar_projeto(
     ids = [nome_aba(e.caso_id) for e in [*entradas, *horizontais]]
     if len(set(ids)) != len(ids):
         raise ValueError("casos com nomes de aba repetidos")
-    resolvidos = [resolver_entrada(e, base, pad, cfg) for e in entradas]
+    if conjunto and ABA_CONJUNTO.lower() in {i.lower() for i in ids}:
+        raise ValueError(f"nenhum caso pode se chamar {ABA_CONJUNTO} num projeto de conjunto")
+    resolvidos = [resolver_entrada(e, base, pad, config_do_centro(cfg, e.centro)) for e in entradas]
     resultados = [r for r, _ in resolvidos]
     res_th = [resolver_horizontal(e, base, cfg, fixos_th) for e in horizontais]
     wb = Workbook()
     _aba_projeto(wb.active, cfg, resultados, res_th, _setups_usados(entradas, horizontais))
     wb.active.title = ABA_PROJETO
+    if conjunto:
+        escrever_aba_conjunto(wb.create_sheet(ABA_CONJUNTO), conjunto)
     for e, (r, banco) in zip(entradas, resolvidos, strict=True):
         aba = wb.create_sheet(nome_aba(r.entrada.caso_id))
-        escrever_aba_caso(aba, r, cfg, e.ajustes, banco, e.setup)
+        escrever_aba_caso(
+            aba, r, config_do_centro(cfg, e.centro), e.ajustes, banco, e.setup, e.centro
+        )
     for e, rt in zip(horizontais, res_th, strict=True):
-        escrever_aba_horizontal(wb.create_sheet(nome_aba(rt.entrada.caso_id)), rt, e.setup)
+        escrever_aba_horizontal(
+            wb.create_sheet(nome_aba(rt.entrada.caso_id)), rt, e.setup, e.centro
+        )
     we = wb.create_sheet(ABA_ENTRADAS)
     we.append(["config", "nome", cfg.nome, "y_piso", cfg.y_piso, "x_tubo", cfg.x_tubo])
     we.append(list(CAMPOS_ENTRADA))

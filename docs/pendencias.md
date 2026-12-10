@@ -159,3 +159,16 @@ Decisões de implementação, para conferência:
   altura maximiza a menor delas. Setup que não cabe nem sozinho aparece com folga própria
   negativa e impede a faixa.
 - **Cálculo sob demanda** (botão), não a cada tecla: leva ≈ 3 s com 8 setups.
+
+## Setups em conjunto — C5 (branch feature/sc-c5-saidas)
+
+Respostas do usuário: projeto novo; caso "banco 2 (O2)"; aba CONJUNTO; projeto com nome do
+PDF. Decisões de implementação, para conferência:
+
+- A altura única vai arredondada a 0,1 mm para o campo de altura do projeto.
+- A aba CONJUNTO guarda os valores do momento em que o conjunto foi levado ao layout (não
+  recalcula se os casos forem editados depois).
+- Caso a partir de O2 e tensionamento para banco duplo não se combinam (erro no caso).
+- Correção na exportação: banco duplo só nos casos com R2 (era em todos com o switch
+  ligado, o que recusava projetos mistos).
+- Nenhum caso pode se chamar CONJUNTO num projeto que veio de um conjunto (nome da aba).

@@ -14,6 +14,7 @@ from tensorcad import banco_duplo, correia, desenho, desenho_th
 from tensorcad import tubo_horizontal as th
 from tensorcad.loader import BaseDados, Padroes, carregar_parametros_th, carregar_transmissao
 from tensorcad.models import Origem
+from tensorcad.planilha_projeto import config_do_centro
 from tensorcad.projeto import (
     X_TUBO_PADRAO,
     Y_PISO_PADRAO,
@@ -285,6 +286,27 @@ def _banco_duplo(av: banco_duplo.AvaliacaoBancoDuplo) -> dict[str, Any]:
     }
 
 
+def _ler_centro(corpo: dict[str, Any], bd: Any, erros: dict[str, str]) -> str:
+    """Centro dos raios R_min/R_max: "O1" (padrão) ou "O2" (motor sozinho no banco 2)."""
+    centro = str(corpo.get("centro") or "O1")
+    if centro not in ("O1", "O2"):
+        erros["centro"] = "use O1 ou O2"
+        return "O1"
+    if centro == "O2" and bd is not None:
+        erros["centro"] = "caso a partir de O2 não usa o tensionamento para banco duplo"
+    return centro
+
+
+def _rotular_o2(des: dict[str, Any] | None, dy: float) -> dict[str, Any] | None:
+    """Desenho de um caso a partir de O2: o centro dos raios desenhado é O2."""
+    if des:
+        for prim in des.get("primitivas", []):
+            if prim.get("id") == "O1":
+                prim["id"] = "O2"
+                prim["rotulo"] = f"O2 — centro dos raios (banco 2; O1 fica {dy:g} abaixo)"
+    return des
+
+
 def calcular(ctx: Contexto, corpo: dict[str, Any]) -> dict[str, Any]:
     """Entradas: carcaca, motor_id (opcional), R_min, R_max, cota (opcional), caso_id,
     banco_duplo (opcional: ativo, R2_min, R2_max)."""
@@ -306,6 +328,7 @@ def calcular(ctx: Contexto, corpo: dict[str, Any]) -> dict[str, Any]:
         erros["R_max"] = "R_max deve ser maior ou igual a R_min"
     aj_chapa, aj_motor = ajustes_mod.ler(corpo.get("ajustes"), erros)
     bd = _ler_banco_duplo(ctx, corpo.get("banco_duplo"), erros)
+    centro = _ler_centro(corpo, bd, erros)
     motor = None
     if info is not None and info["calculavel"]:
         ids = [m["motor_id"] for m in info["motores"]]
@@ -331,15 +354,19 @@ def calcular(ctx: Contexto, corpo: dict[str, Any]) -> dict[str, Any]:
         r_max,
         cota,
     )
-    cfg = ConfigProjeto(y_piso=ctx.y_piso, x_tubo=ctx.x_tubo)
+    cfg = config_do_centro(
+        ConfigProjeto(y_piso=ctx.y_piso, x_tubo=ctx.x_tubo), centro, ctx.dy_banco2
+    )
     if bd is None:
         r, av = resolver_caso(entrada, cfg), None
     else:
         r, av = banco_duplo.resolver(bd, entrada, cfg)
+    des = desenho.gerar(r, cfg, av)
     return {
         **serializar(r),
+        "centro": centro,
         "banco_duplo": None if av is None else _banco_duplo(av),
-        "desenho": desenho.gerar(r, cfg, av),
+        "desenho": _rotular_o2(des, ctx.dy_banco2) if centro == "O2" else des,
         "ajustes_aplicados": {"chapa": aj_chapa, "motor": aj_motor},
         "dimensoes_chapa": {c: getattr(linha, c) for c, _, _ in CAMPOS_CHAPA},
     }
@@ -411,6 +438,7 @@ def calcular_horizontal(ctx: Contexto, corpo: dict[str, Any]) -> dict[str, Any]:
     altura = _num(corpo, "altura_tubo", erros, obrigatorio=False)
     g_manual = _ler_g_manual(corpo.get("g_manual"), altura, erros)
     bd = _ler_banco_duplo(ctx, corpo.get("banco_duplo"), erros)
+    centro = _ler_centro(corpo, bd, erros)
     motor = None
     if info is not None and info["calculavel_horizontal"]:
         ids = [m["motor_id"] for m in info["motores"]]
@@ -430,7 +458,7 @@ def calcular_horizontal(ctx: Contexto, corpo: dict[str, Any]) -> dict[str, Any]:
         comprimento_tubo=comp,
         invertido=bool(corpo.get("invertido")),
         x_linha=ctx.x_tubo,
-        y_laje=ctx.y_piso,
+        y_laje=ctx.y_piso + (ctx.dy_banco2 if centro == "O2" else 0.0),
         **fixos,
     )
     e = th.EntradaTH(str(corpo.get("caso_id") or "caso"), motor, r_min, r_max, altura, bd, g_manual)
@@ -456,7 +484,10 @@ def calcular_horizontal(ctx: Contexto, corpo: dict[str, Any]) -> dict[str, Any]:
         "banco_duplo": None
         if bd is None
         else {"R2_min": bd.R2_min, "R2_max": bd.R2_max, "deslocamento_y": bd.deslocamento_y},
-        "desenho": desenho_th.gerar(r),
+        "centro": centro,
+        "desenho": _rotular_o2(desenho_th.gerar(r), ctx.dy_banco2)
+        if centro == "O2"
+        else desenho_th.gerar(r),
     }
 
 
@@ -659,6 +690,13 @@ def _vazio(caso: Any) -> bool:
     return all(c.get(k) in (None, "") for k in ("R_min", "R_max"))
 
 
+def _bd_do_caso(ativo: bool, caso: dict[str, Any]) -> dict[str, Any]:
+    """Banco duplo do caso: com o switch do projeto ligado, vale para os casos com R2
+    (mesma regra da tela; os demais são banco simples)."""
+    tem_r2 = any(caso.get(k) not in (None, "") for k in ("R2_min", "R2_max"))
+    return {"ativo": ativo and tem_r2, "R2_min": caso.get("R2_min"), "R2_max": caso.get("R2_max")}
+
+
 def exportar(ctx: Contexto, corpo: Any) -> tuple[bytes, str]:
     """Planilha do projeto (.xlsx, uma aba por caso) a partir do projeto da interface.
 
@@ -678,11 +716,7 @@ def exportar(ctx: Contexto, corpo: Any) -> tuple[bytes, str]:
         dados = {
             **caso,
             "cota": projeto.get("cota"),
-            "banco_duplo": {
-                "ativo": bd_ativo,
-                "R2_min": caso.get("R2_min"),
-                "R2_max": caso.get("R2_max"),
-            },
+            "banco_duplo": _bd_do_caso(bd_ativo, caso),
         }
         try:
             r = calcular(ctx, dados)
@@ -707,6 +741,7 @@ def exportar(ctx: Contexto, corpo: Any) -> tuple[bytes, str]:
                     "deslocamento_y": r["banco_duplo"]["deslocamento_y"],
                 },
                 setup=st,
+                centro=r["centro"],
             )
         )
     horizontais = []
@@ -719,11 +754,7 @@ def exportar(ctx: Contexto, corpo: Any) -> tuple[bytes, str]:
             "altura_tubo": h.get("altura_tubo"),
             "comprimento_tubo": h.get("comprimento_tubo"),
             "invertido": bool(h.get("invertido")),
-            "banco_duplo": {
-                "ativo": bd_ativo,
-                "R2_min": caso.get("R2_min"),
-                "R2_max": caso.get("R2_max"),
-            },
+            "banco_duplo": _bd_do_caso(bd_ativo, caso),
         }
         try:
             r = calcular_horizontal(ctx, dados)
@@ -742,6 +773,7 @@ def exportar(ctx: Contexto, corpo: Any) -> tuple[bytes, str]:
                 banco_duplo=r["banco_duplo"],
                 g_manual=r["g_manual"],
                 setup=_setup_do_caso(ctx, caso, erros, f"horizontal.casos[{i}]"),
+                centro=r["centro"],
             )
         )
     if not erros and not entradas and not horizontais:
@@ -758,7 +790,11 @@ def exportar(ctx: Contexto, corpo: Any) -> tuple[bytes, str]:
         fixos = carregar_parametros_th(ctx.dir_padroes)
     except FileNotFoundError:
         fixos = {}
-    gerar_projeto(buf, cfg, entradas, ctx.base, ctx.padroes, horizontais, fixos)
+    conj = projeto.get("conjunto") if isinstance(projeto.get("conjunto"), dict) else None
+    try:
+        gerar_projeto(buf, cfg, entradas, ctx.base, ctx.padroes, horizontais, fixos, conj)
+    except ValueError as exc:
+        raise ErroEntrada({"casos": str(exc)}) from exc
     arquivo = re.sub(r"[^\w\-. ]", "_", nome).strip() or "projeto"
     return buf.getvalue(), f"{arquivo}.xlsx"
 

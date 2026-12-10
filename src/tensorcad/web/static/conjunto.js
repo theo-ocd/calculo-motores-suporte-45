@@ -224,6 +224,7 @@ const Conjunto = (() => {
     const marcados = resultado ? resultado.setups.filter((s) => s.setup && marcado(s)) : [];
     sec.hidden = !resultado;
     $("btn-conjunto-altura").disabled = !marcados.length;
+    $("btn-conjunto-layout").disabled = !(altura && altura.altura != null);
     for (const el of sec.querySelectorAll(".so-conj-horizontal")) el.hidden = metodo() !== "horizontal";
     const msg = $("conjunto-altura-msg");
     const tab = $("conjunto-altura-tabela");
@@ -310,6 +311,88 @@ const Conjunto = (() => {
       return;
     }
     renderAltura();
+  }
+
+  // C5: projeto novo no Layout com um caso por setup e a altura única
+  const r2 = (x) => (x == null ? "" : String(Math.round(x * 100) / 100));
+  function nomeDoConjunto() {
+    const c = leitura.cabecalho;
+    return [c.diagrama, c.observacao].filter(Boolean).join("_").replace(/[^\w\-. ]+/g, "-") || "CONJUNTO";
+  }
+
+  function levarParaLayout() {
+    if (!altura || altura.altura == null || !resultado) return;
+    const porNome = new Map(
+      resultado.setups.filter((s) => s.setup && marcado(s)).map((s) => [`${s.setup.nome}${s.setup.sufixo}`, s]),
+    );
+    const biblioteca = Setups.lista();
+    const casos = [];
+    const linhas = [];
+    for (const x of altura.setups) {
+      const s = porNome.get(x.nome);
+      if (!s) continue;
+      const st = s.setup;
+      const daBib = biblioteca.find((b) => `${b.nome}${b.sufixo}` === x.nome);
+      const duplo = s.posicao === "duplo" && st.banco2;
+      const caso = {
+        caso_id: x.nome,
+        carcaca: (s.carcaca || "").match(/^\d+/)?.[0] || "",
+        motor_id: x.motor_id,
+        R_min: r2(st.R_min),
+        R_max: r2(st.R_max),
+        R2_min: duplo ? r2(st.banco2.R2_min) : "",
+        R2_max: duplo ? r2(st.banco2.R2_max) : "",
+        setup: JSON.parse(JSON.stringify(daBib || st)),
+        centro: s.posicao === "banco2" ? "O2" : "O1",
+      };
+      casos.push(caso);
+      linhas.push({
+        caso_id: x.nome,
+        passagens: s.passagens,
+        modelo: s.modelo,
+        posicao: s.posicao,
+        rpm_exigida: s.rpm_exigida,
+        potencia_kw: s.potencia_kw,
+        carcaca: s.carcaca,
+        motor_id: x.motor_id,
+        polia_motor: s.polia_motor,
+        rpm_maquina: s.rpm_maquina,
+        desvio: s.desvio,
+        correia: s.correia,
+        correia_banco2: s.correia_banco2,
+        R_min: st.R_min,
+        R_max: st.R_max,
+        R2_min: duplo ? st.banco2.R2_min : null,
+        R2_max: duplo ? st.banco2.R2_max : null,
+        folga: x.folga,
+        limitante: x.limitante,
+      });
+    }
+    if (!casos.length) return;
+    const horizontal = altura.metodo === "horizontal";
+    const ok = Projeto.deConjunto({
+      nome: nomeDoConjunto(),
+      layout: horizontal ? "horizontal" : "inclinado_45",
+      altura: Math.round(altura.altura * 10) / 10,
+      comprimento_tubo: horizontal ? $("conjunto-comprimento").value.trim() : "",
+      invertido: horizontal && $("conjunto-invertido").checked,
+      casos,
+      conjunto: {
+        nome_arquivo: leitura.nome_arquivo,
+        cabecalho: leitura.cabecalho,
+        parametros: resultado.parametros,
+        metodo: altura.metodo,
+        altura: altura.altura,
+        faixas: altura.faixas,
+        folga_minima: altura.folga_minima,
+        mensagem: altura.mensagem,
+        setups: linhas,
+        excluidos: altura.excluidos,
+      },
+    });
+    if (!ok) return;
+    fechar();
+    Setups.mostrarAba("layout");
   }
 
   function marcar(erros) {
@@ -422,6 +505,7 @@ const Conjunto = (() => {
       render();
     });
     $("conjunto-altura-form").addEventListener("submit", calcularAltura);
+    $("btn-conjunto-layout").addEventListener("click", levarParaLayout);
     for (const el of document.querySelectorAll("input[name='conjunto-metodo'], #conjunto-invertido, #conjunto-comprimento")) {
       el.addEventListener(el.type === "radio" || el.type === "checkbox" ? "change" : "input", () => {
         altura = null;
