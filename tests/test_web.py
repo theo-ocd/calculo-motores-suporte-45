@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from conftest import copiar_com_chapa_pendente
 from tensorcad.cli import app
 from tensorcad.loader import carregar_diretorio, carregar_padroes
 from tensorcad.web import api, servidor
@@ -26,8 +27,24 @@ def contexto() -> api.Contexto:
 
 
 @pytest.fixture(scope="module")
-def url(contexto):
-    srv = servidor.iniciar_em_thread(contexto)
+def contexto_ui(tmp_path_factory) -> api.Contexto:
+    """Dados dos testes de interface: só a CH-180 medida, como quando foram escritos.
+
+    Os testes de navegador partem da carcaça 180 (caso de referência R 2086/2161) e usam
+    a 200 como exemplo de chapa "a preencher". Com todas as chapas medidas a primeira
+    carcaça da lista passaria a ser a 160, então a interface roda sobre uma cópia dos
+    dados com 160, 200, 225 e 250 pendentes. Os dados reais são testados pela API.
+    """
+    pendentes = ("160", "200", "225", "250")
+    d = copiar_com_chapa_pendente(tmp_path_factory.mktemp("ui") / "data", *pendentes)
+    return api.Contexto(
+        carregar_diretorio(d), carregar_padroes(d / "padrao", estrito=False), d, d / "padrao"
+    )
+
+
+@pytest.fixture(scope="module")
+def url(contexto_ui):
+    srv = servidor.iniciar_em_thread(contexto_ui)
     yield servidor.url_de(srv)
     srv.shutdown()
     srv.server_close()
