@@ -1044,6 +1044,8 @@ COLUNAS_CONJUNTO = (
     ("kW", "potencia_kw"),
     ("carcaça", "carcaca"),
     ("motor", "motor_id"),
+    ("polia máquina", "polia_maquina"),
+    ("rpm motor", "rpm_motor"),
     ("polia motor", "polia_motor"),
     ("rpm máquina", "rpm_maquina"),
     ("desvio %", "desvio"),
@@ -1121,8 +1123,8 @@ def escrever_aba_conjunto(ws: Worksheet, conjunto: dict[str, Any]) -> None:
         "Parâmetros comuns",
         [
             ("correia comum (L)", par.get("correia")),
-            ("polia da máquina Ø", par.get("polia_maquina")),
-            ("rpm do motor", par.get("rpm_motor")),
+            ("polia da máquina Ø (padrão; por setup na tabela)", par.get("polia_maquina")),
+            ("rpm do motor (do PDF; por setup na tabela)", par.get("rpm_motor")),
         ],
     )
     lin = _bloco(

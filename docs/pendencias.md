@@ -186,3 +186,18 @@ apresentação; o critério da altura não mudou** (continua a folga relativa, P
 - Mesmas colunas na aba CONJUNTO do .xlsx (g 0 %, g 3 %, folga da porca e tensão, folga em
   x e tensão) antes da folga relativa; no 45° a coluna da folga passa a dizer "(mm)".
 - Os valores em mm são os da altura única exata (não arredondada a 0,1 mm).
+
+### Correção pós-teste — polia da máquina e rpm do motor por linha (C3)
+
+Pedido do usuário: a polia da máquina e o rpm do motor passam a ser escolhidos em cada
+linha da tabela; o formulário fica só com a correia comum.
+
+- Linha sem valor próprio: polia da máquina 355 (1º valor de `transmissao.csv`) e rpm do
+  motor do PDF ("PDF (1.200)" na lista). rpm só da lista WEG 60 Hz; polia da máquina livre
+  (> 0), como antes.
+- Par com um motor: o valor vale para as duas linhas (como a polia do motor).
+- PDF sem rpm: não é mais erro do formulário; cada linha mostra "rpm do motor não lido no
+  PDF: escolha na linha" e não gera setup até escolher.
+- A polia automática do motor é refeita com a polia da máquina e o rpm da linha.
+- Aba CONJUNTO: colunas "polia máquina" e "rpm motor" por setup; o bloco de parâmetros
+  mostra os padrões.

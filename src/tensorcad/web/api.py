@@ -883,8 +883,9 @@ def _linha_raiacao(d: Any, i: int):
 def conjunto(ctx: Contexto, corpo: Any) -> dict[str, Any]:
     """Setups do conjunto (C3) a partir da leitura do PDF e dos parâmetros comuns.
 
-    Entradas: linhas (de /api/ler_pdf), cabecalho, correia (comum), polia_maquina,
-    rpm_motor (padrão: o do PDF) e ajustes {indice: {correia, polia_motor}}."""
+    Entradas: linhas (de /api/ler_pdf), cabecalho, correia (comum) e ajustes por linha
+    {indice: {correia, polia_motor, polia_maquina, rpm_motor}}. polia_maquina e rpm_motor
+    no corpo são só os padrões das linhas (355 e o rpm do PDF)."""
     from tensorcad import conjunto as cj
     from tensorcad.loader import carregar_potencias
 
@@ -896,19 +897,20 @@ def conjunto(ctx: Contexto, corpo: Any) -> dict[str, Any]:
         erros["linhas"] = "leia o PDF primeiro"
     cab = corpo.get("cabecalho") if isinstance(corpo.get("cabecalho"), dict) else {}
     L = _num(corpo, "correia", erros, obrigatorio=True, positivo=True)
-    D = _num(corpo, "polia_maquina", erros, obrigatorio=True, positivo=True)
+    listas = transmissao(ctx)
+    D = _num(corpo, "polia_maquina", erros, obrigatorio=False, positivo=True)
+    if D is None and "polia_maquina" not in erros:
+        D = float((listas.get("polia_maquina") or [355.0])[0])
     rpm = _num(corpo, "rpm_motor", erros, obrigatorio=False, positivo=True)
     if rpm is None and "rpm_motor" not in erros:
         rpm = cab.get("rpm_sincrona") if isinstance(cab.get("rpm_sincrona"), int | float) else None
-        if not rpm:
-            erros["rpm_motor"] = "rpm do motor não lido no PDF: informe"
+        rpm = float(rpm) if rpm else None  # sem rpm no PDF: cada linha escolhe
     polos = cab.get("polos") if isinstance(cab.get("polos"), int) else None
     ajustes: dict[int, cj.Ajuste] = {}
     brutos = corpo.get("ajustes") or {}
     if not isinstance(brutos, dict):
         erros["ajustes"] = "esperado um objeto"
         brutos = {}
-    listas = transmissao(ctx)
     for k, v in brutos.items():
         if not isinstance(v, dict):
             continue
@@ -917,16 +919,20 @@ def conjunto(ctx: Contexto, corpo: Any) -> dict[str, Any]:
         d = _num(v, "polia_motor", sub, obrigatorio=False, positivo=True)
         if d is not None and d not in listas["polia_motor"]:
             sub["polia_motor"] = "fora da lista de polias do motor"
+        dm = _num(v, "polia_maquina", sub, obrigatorio=False, positivo=True)
+        rm = _num(v, "rpm_motor", sub, obrigatorio=False, positivo=True)
+        if rm is not None and rm not in listas["rpm_motor"]:
+            sub["rpm_motor"] = "fora da lista de rpm (WEG 60 Hz)"
         erros.update({f"ajustes.{k}.{n}": m for n, m in sub.items()})
         try:
-            ajustes[int(k)] = cj.Ajuste(c, d)
+            ajustes[int(k)] = cj.Ajuste(c, d, dm, rm)
         except ValueError:
             erros[f"ajustes.{k}"] = "linha inválida"
     if erros:
         raise ErroEntrada(erros)
-    assert L is not None and D is not None and rpm is not None
+    assert L is not None and D is not None
     linhas = [_linha_raiacao(d, i) for i, d in enumerate(linhas_brutas)]
-    p = cj.Parametros(L, D, float(rpm), tuple(listas["polia_motor"]), polos)
+    p = cj.Parametros(L, D, rpm, tuple(listas["polia_motor"]), polos)
     try:
         potencias = carregar_potencias(ctx.dir_padroes)
     except FileNotFoundError:
@@ -948,6 +954,8 @@ def conjunto(ctx: Contexto, corpo: Any) -> dict[str, Any]:
             "potencia_kw": s.potencia_kw,
             "polos": polos,
             "carcaca": s.carcaca,
+            "polia_maquina": s.polia_maquina,
+            "rpm_motor": s.rpm_motor,
             "polia_motor": s.polia_motor,
             "polia_automatica": s.polia_automatica,
             "rpm_maquina": s.rpm_maquina,
@@ -960,12 +968,16 @@ def conjunto(ctx: Contexto, corpo: Any) -> dict[str, Any]:
         if s.gerar:
             corpo_setup = {
                 "nome": s.nome,
-                "polia_maquina": D,
+                "polia_maquina": s.polia_maquina,
                 "polia_motor": s.polia_motor,
                 "correia": s.correia,
-                "rpm_motor": rpm,
+                "rpm_motor": s.rpm_motor,
                 "banco2": (
-                    {"polia_maquina": D, "polia_motor": s.polia_motor, "correia": s.correia_banco2}
+                    {
+                        "polia_maquina": s.polia_maquina,
+                        "polia_motor": s.polia_motor,
+                        "correia": s.correia_banco2,
+                    }
                     if s.correia_banco2 is not None
                     else None
                 ),

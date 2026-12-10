@@ -159,7 +159,8 @@ def test_gerar_setups_do_conjunto_no_navegador(ctx) -> None:
                 pg.click("#btn-conjunto")
                 pg.set_input_files("#arquivo-conjunto", str(PDF))
                 pg.wait_for_selector("#conjunto-parametros:not([hidden])", timeout=10_000)
-                assert pg.input_value("#conjunto-rpm") == "1200"
+                # só a correia comum no formulário; polia da máquina e rpm vão por linha
+                assert pg.locator("#conjunto-polia-maquina, #conjunto-rpm").count() == 0
                 assert pg.locator("#btn-conjunto-gerar").is_disabled()
                 pg.fill("#conjunto-correia", "5000")
                 pg.wait_for_function(
@@ -168,18 +169,40 @@ def test_gerar_setups_do_conjunto_no_navegador(ctx) -> None:
                     timeout=10_000,
                 )
                 t1 = pg.locator("#conjunto-linhas tr[data-indice='1']")
-                assert "180" in t1.locator("select").inner_text()
-                assert (
-                    t1.locator("input[inputmode=decimal]").get_attribute("placeholder") == "6.000"
-                )
+                POLIA_M = "select[aria-label^='polia do motor']"
+                assert "180" in t1.locator(POLIA_M).inner_text()
+                correia = t1.locator("input[aria-label^='correia']")
+                assert correia.get_attribute("placeholder") == "6.000"
+                pm = t1.locator("input[aria-label^='polia da máquina']")
+                assert pm.get_attribute("placeholder") == "355"
+                rpm = t1.locator("select[aria-label^='rpm do motor']")
+                assert rpm.input_value() == "" and "PDF (1.200)" in rpm.inner_text()
                 assert "banco 2" in t1.inner_text()
                 # troca da polia da C7 (linha 10): recalcula
                 c7 = pg.locator("#conjunto-linhas tr[data-indice='10']")
-                c7.locator("select").select_option("160")
+                c7.locator(POLIA_M).select_option("160")
                 pg.wait_for_function(
                     "document.querySelector(\"#conjunto-linhas tr[data-indice='10']\")"
                     ".innerText.includes('540,8')",
                     timeout=10_000,
+                )
+                # polia da máquina e rpm só da C7: 1800 · 160 / 400 = 720,0
+                c7.locator("input[aria-label^='polia da máquina']").fill("400")
+                c7.locator("input[aria-label^='polia da máquina']").dispatch_event("change")
+                pg.wait_for_function(
+                    "document.querySelector(\"#conjunto-linhas tr[data-indice='10'] "
+                    "input[aria-label^='polia da máquina']\").placeholder === '400'",
+                    timeout=10_000,
+                )
+                c7.locator("select[aria-label^='rpm do motor']").select_option("1800")
+                pg.wait_for_function(
+                    "document.querySelector(\"#conjunto-linhas tr[data-indice='10']\")"
+                    ".innerText.includes('720,0')",
+                    timeout=10_000,
+                )
+                assert (
+                    t1.locator("input[aria-label^='polia da máquina']").get_attribute("placeholder")
+                    == "355"
                 )
                 # seleção: o par com um motor (linhas 5 e 6) sai junto; linha sem setup sem caixa
                 assert (

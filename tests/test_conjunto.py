@@ -208,14 +208,50 @@ def test_api_conjunto_ajustes_e_polia_maquina_manual(ctx, leitura) -> None:
     assert c7["setup"]["polia_maquina"] == 400  # fora da lista da máquina: aceita (manual)
 
 
+def test_api_conjunto_polia_maquina_e_rpm_por_linha(ctx, leitura) -> None:
+    """Polia da máquina e rpm do motor por linha; sem eles, 355 e o rpm do PDF."""
+    base = {"linhas": leitura["linhas"], "cabecalho": leitura["cabecalho"], "correia": 5000}
+    r0 = {x["nome"]: x for x in api.conjunto(ctx, base)["setups"]}
+    assert r0["T1"]["polia_maquina"] == 355 and r0["T1"]["rpm_motor"] == 1200
+    i_t1 = r0["T1"]["indices"][0]
+    i_par = r0["C1A+C2A"]["indices"]
+    ajustes = {
+        str(i_t1): {"polia_maquina": 400, "rpm_motor": 1800},
+        str(i_par[1]): {"polia_maquina": 450},  # par com um motor: vale para o setup
+    }
+    r = {x["nome"]: x for x in api.conjunto(ctx, base | {"ajustes": ajustes})["setups"]}
+    t1 = r["T1"]
+    assert t1["polia_maquina"] == 400 and t1["rpm_motor"] == 1800
+    assert t1["setup"]["polia_maquina"] == 400 and t1["setup"]["rpm_motor"] == 1800
+    # polia automática refeita com os novos D e rpm: rpm da máquina = rpm · d / D
+    assert t1["rpm_maquina"] == pytest.approx(1800 * t1["polia_motor"] / 400)
+    assert t1["polia_motor"] < r0["T1"]["polia_motor"]
+    par = r["C1A+C2A"]
+    assert par["polia_maquina"] == 450 and par["setup"]["banco2"]["polia_maquina"] == 450
+    # as outras linhas seguem os padrões
+    assert r["T2"]["polia_maquina"] == 355 and r["T2"]["rpm_motor"] == 1200
+
+
+def test_api_conjunto_sem_rpm_no_pdf_pede_na_linha(ctx, leitura) -> None:
+    base = {"linhas": leitura["linhas"], "cabecalho": {}, "correia": 5000}
+    r = api.conjunto(ctx, base)
+    assert r["parametros"]["rpm_motor"] is None
+    assert all(x["setup"] is None for x in r["setups"])
+    assert "rpm do motor não lido no PDF: escolha na linha" in r["setups"][0]["avisos"]
+    i = r["setups"][0]["indices"][0]
+    r2 = api.conjunto(ctx, base | {"ajustes": {str(i): {"rpm_motor": 1200}}})
+    assert r2["setups"][0]["rpm_motor"] == 1200 and r2["setups"][0]["setup"] is not None
+
+
 @pytest.mark.parametrize(
     ("extra", "campo"),
     [
         ({"linhas": []}, "linhas"),
         ({"correia": -1}, "correia"),
-        ({"polia_maquina": None}, "polia_maquina"),
-        ({"cabecalho": {}}, "rpm_motor"),
+        ({"polia_maquina": -5}, "polia_maquina"),
         ({"ajustes": {"1": {"polia_motor": 123}}}, "ajustes.1.polia_motor"),
+        ({"ajustes": {"1": {"polia_maquina": 0}}}, "ajustes.1.polia_maquina"),
+        ({"ajustes": {"1": {"rpm_motor": 1500}}}, "ajustes.1.rpm_motor"),
         ({"ajustes": [1]}, "ajustes"),
     ],
 )

@@ -3,7 +3,8 @@
 A partir da Tabela de Raiação lida (`raiacao`), monta um setup por motor:
 
 - **Polia do motor:** a menor da lista com rpm da máquina ≥ (1 − 2 %) · RPM exigida
-  (`rpm_maquina = rpm_motor · d / D`). Pode ser trocada por linha.
+  (`rpm_maquina = rpm_motor · d / D`). Pode ser trocada por linha, assim como a polia da
+  máquina D e o rpm do motor (padrões: 355 e o rpm do PDF).
 - **Carcaça:** pela potência e pelos polos (`motores_potencia.csv`, catálogo WEG W22).
 - **Banco simples** (MDDY, MDDP…): uma linha = um setup, correia comum L.
 - **Banco duplo** (MDDQ/MDDZ), duas linhas seguidas do mesmo modelo:
@@ -41,8 +42,8 @@ class Polia:
 @dataclass(frozen=True)
 class Parametros:
     correia: float  # L comum ao conjunto
-    polia_maquina: float
-    rpm_motor: float
+    polia_maquina: float  # padrão das linhas sem polia da máquina própria
+    rpm_motor: float | None  # padrão (do PDF); None = cada linha informa
     polias_motor: tuple[float, ...]
     polos: int | None
     tolerancia: float = TOLERANCIA_RPM
@@ -55,6 +56,8 @@ class Ajuste:
 
     correia: float | None = None
     polia_motor: float | None = None
+    polia_maquina: float | None = None
+    rpm_motor: float | None = None
 
 
 @dataclass(frozen=True)
@@ -67,6 +70,8 @@ class SetupConjunto:
     rpm_exigida: float
     potencia_kw: float
     carcaca: str | None  # como no catálogo, ex. "250S/M"
+    polia_maquina: float
+    rpm_motor: float | None
     polia_motor: float | None
     polia_automatica: bool
     rpm_maquina: float | None
@@ -186,20 +191,25 @@ def montar(
         if len({ln.rpm for ln in grupo}) > 1:
             msgs.append("RPM diferentes no par: usada a maior")
         escolhida = next((aj(ln).polia_motor for ln in grupo if aj(ln).polia_motor), None)
-        if escolhida is not None:
-            pol: Polia | None = polia_fixa(p.rpm_motor, rpm_ex, p.polia_maquina, escolhida)
-            assert pol is not None
+        # par com um motor: a polia da máquina e o rpm valem para as duas linhas
+        D = next((aj(ln).polia_maquina for ln in grupo if aj(ln).polia_maquina), p.polia_maquina)
+        rpm_m = next((aj(ln).rpm_motor for ln in grupo if aj(ln).rpm_motor), p.rpm_motor)
+        pol: Polia | None = None
+        if rpm_m is None:
+            msgs.append("rpm do motor não lido no PDF: escolha na linha")
+        elif escolhida is not None:
+            pol = polia_fixa(rpm_m, rpm_ex, D, escolhida)
             if pol.desvio < -p.tolerancia - 1e-9:
                 msgs.append(
                     f"polia {escolhida:g}: rpm da máquina {pol.rpm_maquina:.1f} abaixo do "
                     f"limite de {p.tolerancia:.0%} (exigida {rpm_ex:g})"
                 )
         else:
-            pol = escolher_polia(p.rpm_motor, rpm_ex, p.polia_maquina, p.polias_motor, p.tolerancia)
+            pol = escolher_polia(rpm_m, rpm_ex, D, p.polias_motor, p.tolerancia)
             if pol is None:
                 msgs.append(
-                    f"nenhuma polia do motor atinge {rpm_ex:g} rpm com {p.rpm_motor:g} rpm "
-                    f"no motor e polia da máquina {p.polia_maquina:g}"
+                    f"nenhuma polia do motor atinge {rpm_ex:g} rpm com {rpm_m:g} rpm "
+                    f"no motor e polia da máquina {D:g}"
                 )
         carc = carcaca_por_potencia(kw, p.polos, potencias)
         if carc is None:
@@ -217,6 +227,8 @@ def montar(
             rpm_exigida=rpm_ex,
             potencia_kw=kw,
             carcaca=carc,
+            polia_maquina=D,
+            rpm_motor=rpm_m,
             polia_motor=pol.polia_motor if pol else None,
             polia_automatica=escolhida is None,
             rpm_maquina=pol.rpm_maquina if pol else None,

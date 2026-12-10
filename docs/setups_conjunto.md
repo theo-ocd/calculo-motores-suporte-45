@@ -150,6 +150,9 @@ Respostas do usuário às perguntas abaixo e um **PDF de exemplo** no repositór
 - Testes: `tests/test_conjunto.py` (núcleo, tabela de potências, API) e o fluxo no
   navegador em `tests/test_conjunto_web.py`.
 
+- Correção pós-teste: polia da máquina (vazio = 355) e rpm do motor (padrão = do PDF)
+  por linha, como a polia do motor; o formulário fica só com a correia comum.
+
 ### C4: Altura única do conjunto — feita
 - `tensorcad/altura_conjunto.py` (núcleo puro): para os setups e o método, procura a altura
   comum que **maximiza a menor folga entre todos** (o mesmo critério de cada caso, aplicado
