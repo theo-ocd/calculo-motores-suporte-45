@@ -19,15 +19,77 @@ motores de uma vez:
 
 O setup individual de hoje (S1–S5) continua como está.
 
-## Proposta de estrutura da tela (a confirmar, C0)
+## Respostas do usuário (C0)
 
-Aba **Setups** com três sub-abas:
+| # | Pergunta | Resposta |
+|---|---|---|
+| P20 | Largura da ranhura × furo K | Ignorar: não importa para o cálculo (aplicado no PR #46) |
+| 1 | Formato do PDF | Sempre o mesmo padrão ("Tabela de Raiação"); nem tudo é relevante |
+| 2 | Banco duplo | Existe (geralmente MDDQ ou MDDZ). Pode ou não compartilhar motor; **no estudo inicial o banco duplo usa sempre 1 motor** |
+| 3 | Polia do motor | Definida pela rotação do motor (polos e Hz), pela rotação exigida da máquina (**nunca menor**) e pela polia da máquina |
+| 4 | Polia da máquina | 355 por padrão; entrada manual para máquina fora do padrão |
+| 5 | Correia do banco 2 | Correia comum ao conjunto; no banco 2 a correia é **+1000 mm** |
+| 6 | Tubo horizontal | Comprimento do tubo e motor invertido iguais para o conjunto |
+| 7 | Saída | Cada caso salvo individualmente com todas as medidas, numa biblioteca completa referente ao PDF |
+| 8 | Tela | Botão **"importar conjunto"**; depois os dados salvos podem ir para a aba de layout |
 
-| Sub-aba | Conteúdo |
-|---|---|
-| **Setup individual** | a tela atual, sem mudança |
-| **Importar conjunto** | carregar o PDF, revisar a tabela lida, correia comum + exceções por linha, gerar os setups |
-| **Altura do conjunto** | escolher os setups do conjunto, o método (45° / horizontal) e ver a altura única sugerida |
+Lembrete: preparar as atualizações do **tutorial** (entrega C6).
+
+## Estudo do PDF (exemplo enviado: "Tabela de Raiação", 1 página, PDF com texto)
+
+O PDF tem texto selecionável (não é imagem), então dá para ler com posição de cada palavra.
+Os títulos das colunas são verticais. A leitura localiza as colunas pelo título e lê as
+linhas pela posição.
+
+### O que é usado
+
+| Onde | Campo | Uso |
+|---|---|---|
+| Cabeçalho | Diagrama-No., Observação (ex. "Moinho A"), Cliente, Data | Nome e identificação da biblioteca do conjunto |
+| Título da coluna Acionamento | "60 Hz / 6 polos" | Rotação do motor: 120·f / polos = **1200 rpm** (síncrona, como na S0) |
+| Linha | Modelo (MDDY, MDDQ, MDDZ, MDDP…) | Indica banco duplo |
+| Linha | Passagem (T1, C1A gr., C2A…) | Nome do setup / caso |
+| Linha | RPM | Rotação exigida da máquina (mínima) |
+| Linha | Motor / kW | Potência → carcaça (catálogo WEG, por polos) |
+
+### O que é ignorado
+Orden Nº, Quantidade, Comprimento, Diâmetro, Parede grossa, Refrigeração, Raiação, Liso,
+Rolos de alimentação, Redução, Raspadores, Observações.
+
+### Regras deduzidas (a confirmar)
+
+- **Polia do motor:** a menor das 14 polias com `rpm_motor · d / D ≥ rpm exigida`.
+  No exemplo (1200 rpm, D 355):
+
+  | rpm exigida | d mínimo | polia | rpm da máquina |
+  |---|---|---|---|
+  | 630 | 186,4 | 190 | 642,3 |
+  | 530 | 156,8 | 160 | 540,8 |
+  | 500 | 147,9 | 150 | 507,0 |
+  | 460 | 136,1 | 140 | 473,2 |
+
+- **Banco duplo com motor único:** na foto, RPM e Motor/kW ficam numa célula mesclada que
+  cobre duas passagens (ex. C1A + C2A: 560 rpm, 45 kW). No texto do PDF a célula mesclada
+  aparece só numa das linhas e a outra fica vazia. Proposta: linha de modelo duplo sem
+  RPM/kW = banco 2 da linha acima (mesmo motor, mesma polia, correia + 1000).
+- **Linhas sem acionamento** ("-", ex. MJZI C6 na foto) não geram setup.
+- **Carcaça pela potência:** o catálogo atual só tem motores de 4 polos. O exemplo é de
+  6 polos: falta a tabela kW × polos → carcaça (WEG W22). Pela linha do catálogo WEG, 45 kW
+  em 6 polos é carcaça 280, fora das chapas (160–250).
+
+### Arquivo de exemplo no repositório
+O PDF enviado traz dados de cliente. Proposta: **não** versionar o original; os testes da
+C1 usam um PDF sintético com o mesmo layout e dados fictícios.
+
+## Estrutura da tela (confirmada: botão)
+
+Na aba **Setups**, um botão **"importar conjunto"** abre a tela do conjunto por cima da
+tela atual (que não muda):
+
+1. carregar o PDF e revisar a tabela lida (linhas duvidosas marcadas);
+2. correia comum + troca por linha, polia da máquina (355, editável);
+3. gerar a biblioteca do conjunto;
+4. escolher o método (45° / horizontal) e ver a altura única sugerida.
 
 ## Entregas
 
@@ -41,9 +103,8 @@ máquina…) para uma estrutura tipada. Precisa de uma biblioteca de PDF nova (e
 `pdfplumber`), que também entra no build do `.exe`. Linhas que não forem lidas com
 segurança aparecem marcadas para revisão manual; nada é inventado.
 
-### C2: Sub-abas na aba Setups
-Navegação Setup individual | Importar conjunto | Altura do conjunto. O setup individual não
-muda.
+### C2: Botão "importar conjunto"
+Tela do conjunto aberta pelo botão na aba Setups. O setup individual não muda.
 
 ### C3: Geração dos setups em lote
 Tabela revisável com uma linha por motor do PDF, correia comum aplicada a todas, troca
@@ -57,20 +118,23 @@ admissíveis de cada um e sugerir a altura que **maximiza a menor folga entre to
 impedem e por quanto.
 
 ### C5: Saídas
-O conjunto vira casos no layout escolhido (com a altura única informada) e entra no `.xlsx`
-com uma tabela-resumo do conjunto. Biblioteca e `.json` guardam o conjunto.
+Cada setup do conjunto vira um caso salvo individualmente, com todas as medidas, numa
+biblioteca completa referente ao PDF (arquivo próprio). O conjunto pode ser levado para a
+aba de layout com a altura única informada e entra no `.xlsx` com uma tabela-resumo.
 
-## Perguntas para fechar a C0
+### C6: Tutorial
+Etapas novas do tutorial para o botão "importar conjunto" e a tela do conjunto (sempre só
+ilustrativo, sem afetar funções).
 
-1. **PDF:** pode enviar um exemplo? Quais colunas ele traz (modelo/carcaça, potência, rpm,
-   polia do motor, velocidade da máquina…)? É sempre o mesmo formato (mesmo fornecedor)?
-2. **Polia do motor:** vem do PDF, ou é escolhida pelo usuário / calculada pela
-   velocidade da máquina desejada?
-3. **Polia da máquina:** continua fixa em 355 para todo o conjunto?
-4. **Banco duplo:** o conjunto pode ter banco 2 (correia comum também para o banco 2)?
-5. **Altura única no horizontal:** comprimento do tubo e motor invertido valem iguais
-   para todo o conjunto?
-6. **Saída:** o resultado do conjunto deve virar casos no layout (um por setup) além da
-   tabela-resumo?
-7. **Tela:** concorda com as três sub-abas acima, ou prefere um botão "importar conjunto"
-   que abre a tela por cima?
+## Perguntas para fechar a C0 (rodada 2)
+
+1. **Modelos duplos:** quais códigos são banco duplo? MDDQ e MDDZ; e MDDY (o do PDF)?
+2. **Motor compartilhado:** confirma a leitura "linha de modelo duplo sem RPM/kW = banco 2
+   da linha acima", com a mesma polia e a mesma rotação?
+3. **Polia:** a menor polia que atinge a rotação exigida? Há limite de rotação acima da
+   exigida?
+4. **Carcaça pela potência:** posso montar a tabela kW × polos → carcaça a partir do
+   catálogo WEG W22 (marcada HIPÓTESE para sua conferência), ou você envia a tabela? E o que
+   fazer com motor fora das chapas (ex. 45 kW 6 polos = 280)?
+5. **PDF no repositório:** confirma usar um PDF sintético nos testes, sem versionar o
+   original?
