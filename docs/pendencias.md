@@ -201,3 +201,13 @@ linha da tabela; o formulário fica só com a correia comum.
 - A polia automática do motor é refeita com a polia da máquina e o rpm da linha.
 - Aba CONJUNTO: colunas "polia máquina" e "rpm motor" por setup; o bloco de parâmetros
   mostra os padrões.
+
+### Correção pós-teste — aba Layout e biblioteca
+
+- **Layout:** a lista "Setups (biblioteca)" saiu de entre os casos e o "Caso ativo" e foi
+  para baixo do formulário (antes de "Carcaças"). "+ novo caso" não leva mais o formulário
+  para baixo de todos os setups.
+- **Limpar biblioteca** (aba Setups, pedido do usuário): apaga todos os setups da
+  biblioteca deste navegador para recomeçar outro projeto, após confirmação que lembra de
+  salvar o .json antes. Os casos já criados guardam a sua cópia do setup e ficam como estão
+  (aparecem com o aviso de setup fora da biblioteca, como ao abrir em outro computador).

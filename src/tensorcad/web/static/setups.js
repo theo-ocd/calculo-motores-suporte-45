@@ -211,6 +211,19 @@ const Setups = (() => {
     gravar();
     selecionar(Math.min(ativo, lista.length - 1));
   }
+  // recomeçar para outro projeto: esvazia a biblioteca deste navegador (casos ficam)
+  function limpar() {
+    if (!lista.length) return;
+    const msg =
+      `Limpar a biblioteca (${lista.length} setup(s))? Ela é apagada deste navegador; ` +
+      "salve antes em .json se quiser guardar. Os casos já criados ficam como estão.";
+    if (!window.confirm(msg)) return;
+    const n = lista.length;
+    lista = [];
+    gravar();
+    selecionar(-1);
+    Projeto.aviso(`biblioteca limpa: ${n} setup(s) removido(s)`);
+  }
   function baixar(setups, nome) {
     const blob = new Blob([JSON.stringify({ formato: FORMATO, versao: VERSAO, setups }, null, 2)], {
       type: "application/json",
@@ -298,6 +311,7 @@ const Setups = (() => {
       ul.append(li);
     });
     $("contagem-setups").textContent = `(${lista.length})`;
+    $("btn-biblioteca-limpar").disabled = !lista.length;
     $("btn-setup-excluir").disabled = ativo < 0;
     $("btn-setup-duplicar").disabled = ativo < 0;
   }
@@ -359,6 +373,7 @@ const Setups = (() => {
     $("btn-setup-duplicar").addEventListener("click", duplicar);
     $("btn-setup-excluir").addEventListener("click", excluir);
     $("btn-biblioteca-salvar").addEventListener("click", salvarArquivo);
+    $("btn-biblioteca-limpar").addEventListener("click", limpar);
     $("btn-biblioteca-abrir").addEventListener("click", () => $("arquivo-biblioteca").click());
     $("arquivo-biblioteca").addEventListener("change", (ev) => {
       const f = ev.target.files[0];

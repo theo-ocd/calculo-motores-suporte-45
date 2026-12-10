@@ -418,3 +418,5 @@ input[readonly] { opacity: .75; cursor: not-allowed; border-style: dashed; }
 .tabela-conjunto tr.limitante td { font-weight: 700; color: var(--alerta); }
 .info-centro { border: 1px solid var(--banco2); color: var(--banco2); border-radius: var(--raio); padding: 6px 8px; margin: 4px 0 10px; font-size: 12px; }
 .info-centro[hidden] { display: none; }
+
+.botao-mini.perigo:not(:disabled):hover { border-color: var(--erro); color: var(--erro); }
