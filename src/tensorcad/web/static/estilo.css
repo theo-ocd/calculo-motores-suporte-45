@@ -407,3 +407,12 @@ input[readonly] { opacity: .75; cursor: not-allowed; border-style: dashed; }
 .tabela-conjunto .sel { width: 28px; text-align: center; }
 .tabela-conjunto .sel input { width: auto; margin: 0; accent-color: var(--acento); }
 .tabela-conjunto tr.desmarcada td:not(.sel) { opacity: .45; }
+.conjunto-altura { margin-top: 14px; border-top: 1px solid var(--borda); padding-top: 10px; }
+.conjunto-altura h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--acento); }
+.conjunto-altura .linha-parametros { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; }
+.conjunto-altura [hidden] { display: none !important; }
+.conjunto-altura .seletor-layout { display: flex; gap: 12px; border: 0; padding: 0; margin: 0; }
+.conjunto-altura-msg { margin: 8px 0; font-family: var(--mono); }
+.conjunto-altura-msg.ok { color: var(--ok); }
+.conjunto-altura-msg.falha { color: var(--alerta); }
+.tabela-conjunto tr.limitante td { font-weight: 700; color: var(--alerta); }

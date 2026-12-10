@@ -220,3 +220,62 @@ def test_gerar_setups_do_conjunto_no_navegador(ctx) -> None:
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_altura_unica_no_navegador(ctx) -> None:
+    """C4: altura única dos setups marcados, 45° e horizontal."""
+    sync = pytest.importorskip("playwright.sync_api")
+    srv = servidor.iniciar_em_thread(ctx)
+    try:
+        with sync.sync_playwright() as p:
+            exe = os.environ.get("TENSORCAD_CHROMIUM")
+            nav = p.chromium.launch(executable_path=exe) if exe else p.chromium.launch()
+            try:
+                pg = nav.new_page(viewport={"width": 1500, "height": 1200})
+                erros: list[str] = []
+                pg.on("pageerror", lambda e: erros.append(str(e)))
+                pg.goto(servidor.url_de(srv))
+                pg.wait_for_selector("#conexao[data-estado='ok']", timeout=10_000)
+                pg.click("#aba-setups")
+                pg.click("#btn-conjunto")
+                assert pg.locator("#conjunto-altura").is_hidden()
+                pg.set_input_files("#arquivo-conjunto", str(PDF))
+                pg.fill("#conjunto-correia", "5000")
+                pg.wait_for_function(
+                    "document.querySelector('#conjunto-resumo').textContent.startsWith('8 de 8')",
+                    timeout=10_000,
+                )
+                assert pg.locator("#conjunto-altura").is_visible()
+                assert pg.locator("#conjunto-comprimento").is_hidden()
+                # 45°: o par C1A+C2A impede; C7 (chapa 132) fica de fora
+                pg.click("#btn-conjunto-altura")
+                pg.wait_for_selector("#conjunto-altura-tabela:not([hidden])", timeout=30_000)
+                linhas = pg.locator("#conjunto-altura-tabela tbody tr")
+                assert linhas.count() == 7
+                assert "C1A+C2A" in pg.inner_text("#conjunto-altura-tabela tr.limitante")
+                msg = pg.inner_text("#conjunto-altura-msg")
+                assert msg.startswith("Melhor altura (não atende todos)") and "C7-140-5000" in msg
+                # desmarcar o par: altura anterior some; recalcular dá altura única
+                pg.uncheck("#conjunto-linhas tr[data-indice='5'] input[type=checkbox]")
+                assert pg.locator("#conjunto-altura-tabela").is_hidden()
+                pg.click("#btn-conjunto-altura")
+                pg.wait_for_selector("#conjunto-altura-tabela:not([hidden])", timeout=30_000)
+                assert pg.inner_text("#conjunto-altura-msg").startswith("Altura única: H =")
+                assert linhas.count() == 6
+                # horizontal: comprimento obrigatório
+                pg.check("input[name='conjunto-metodo'][value='horizontal']")
+                assert pg.locator("#conjunto-comprimento").is_visible()
+                pg.click("#btn-conjunto-altura")
+                pg.wait_for_selector("#conjunto-altura-form .campo.invalido", timeout=10_000)
+                pg.fill("#conjunto-comprimento", "1500")
+                pg.click("#btn-conjunto-altura")
+                pg.wait_for_selector("#conjunto-altura-tabela:not([hidden])", timeout=30_000)
+                assert pg.inner_text("#conjunto-altura-msg").startswith(
+                    "Altura única: altura do tubo ="
+                )
+                assert erros == []
+            finally:
+                nav.close()
+    finally:
+        srv.shutdown()
+        srv.server_close()
