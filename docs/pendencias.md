@@ -4,13 +4,13 @@ Toda suposição adotada no código fica registrada aqui. Itens marcados TODO ge
 aviso em tempo de execução quando afetam um cálculo.
 
 Fonte das pendências: `data/pendencias.csv` (também na aba `pendencias` da planilha).
-Os IDs P1–P7 abaixo devem ficar sincronizados com o CSV (verificado em teste).
+Os IDs abaixo devem ficar sincronizados com o CSV (verificado em teste).
 
 | id | Item | Impacto | Status |
 |----|------|---------|--------|
 | P1 | Confirmar carcaça do motor do desenho (160?) e e_apoio=20 mm | h de todos os casos | ABERTO |
 | P2 | Confirmar lado das folgas 9 e 49 (ranhura 1 = lado do centro do arco?) | u_ini/u_fim e status | RESOLVIDO |
-| P3 | Medir u_fim da ranhura 1, u_ini da ranhura 2 e largura real das ranhuras | Desenho CAD | PARCIAL (falta largura) |
+| P3 | Medir u_fim da ranhura 1, u_ini da ranhura 2 e largura real das ranhuras | Desenho CAD | RESOLVIDO (chapas 160–250 medidas) |
 | P4 | Curso da ranhura (~49 mm) menor que o necessário R2086→R2161 (~83 mm) | Projeto da chapa | RESOLVIDO (chapa real: 155 mm) |
 | P5 | Catálogo de motores (AC, HD, L, massa) — fabricante a definir | Desenho e interferência | ABERTO |
 | P6 | Coordenadas X_O_cad/Y_O_cad do centro do arco | Exportação CAD | ABERTO |
@@ -27,6 +27,7 @@ Os IDs P1–P7 abaixo devem ficar sincronizados com o CSV (verificado em teste).
 | P17 | Tubo horizontal invertido: qual ponto do tubo é o fixo de projeto e de onde se mede 1120 (fundo da laje → fundo da chapa?) | Tubo horizontal — motor invertido | RESOLVIDO (altura do tubo recomendada pelo cálculo, mesmo ponto de referência, invertido com carcaça 180) |
 | P18 | Tubo horizontal: x medido de onde (linha de centro?) e interferência = chapa com A + 75 dentro do comprimento do tubo? | Tubo horizontal — limites em x | RESOLVIDO (x da linha de centro, chapa A + 75 dentro do curso do tubo) |
 | P19 | Tubo horizontal: critério da altura recomendada e da posição (g, x) em cada tensão | Tubo horizontal — altura recomendada | RESOLVIDO (x ≥ 0 sem trocar de lado, folga relativa divide o tensionamento entre g e x) |
+| P20 | Ranhura × furo K: a largura da ranhura deve ser ≥ furo K do pé (regra atual) ou ≥ diâmetro do parafuso (K15→M12, K19→M16, K24→M20)? | 45° — status INCOMPATIVEL de 160, 200 e 250 | RESOLVIDO (ignorar: a largura da ranhura não entra no cálculo) |
 
 Pendência do repositório (fora do CSV): licença (LICENSE provisório, TODO).
 
@@ -70,7 +71,7 @@ Substitui S2, S3, S4 e S5 acima:
 ## Suposições adotadas (F3 — ranhuras)
 
 - **S9 — Sem ranhuras cadastradas** para (chapa, carcaça): status OK com AVISO e folgas
-  vazias (não há como verificar). Ordem de verificação: carcaça → largura < K → folgas.
+  vazias (não há como verificar). Ordem de verificação: carcaça → folgas (a largura da ranhura não entra — P20).
 - **S10 — Calibração**: as folgas medidas determinam apenas `u_ini` da ranhura 1 e
   `u_fim` da ranhura 2 (únicas pontas usadas no cálculo). O comprimento de cada
   ranhura é opcional; sem ele as pontas internas ficam vazias (TODO, pendência P3).

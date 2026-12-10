@@ -53,8 +53,9 @@ def avaliar(
 ) -> AvaliacaoRanhuras:
     """Status das ranhuras para o motor na posição s.
 
-    Ordem: carcaça incompatível → INCOMPATIVEL; largura < K → INCOMPATIVEL;
-    folga < 0 → FORA_RANHURA. Sem ranhuras cadastradas: OK com aviso (TODO).
+    Ordem: carcaça incompatível → INCOMPATIVEL; folga < 0 → FORA_RANHURA.
+    A largura da ranhura não entra no cálculo (P20: decisão do usuário).
+    Sem ranhuras cadastradas: OK com aviso (TODO).
     """
     if not chapa.aceita_carcaca(motor.carcaca):
         return AvaliacaoRanhuras(
@@ -69,17 +70,6 @@ def avaliar(
             mensagens=(
                 f"AVISO: ranhuras 1/2 não cadastradas para {chapa.chapa_id}/{motor.carcaca}"
                 " (TODO); folgas não verificadas",
-            ),
-        )
-    sem_largura = [n for n in (1, 2) if ranhuras[n].largura is None]
-    estreitas = [
-        n for n in (1, 2) if ranhuras[n].largura is not None and ranhuras[n].largura < motor.K
-    ]
-    if estreitas:
-        return AvaliacaoRanhuras(
-            Status.INCOMPATIVEL,
-            mensagens=tuple(
-                f"largura da ranhura {n} ({ranhuras[n].largura}) < K ({motor.K})" for n in estreitas
             ),
         )
     if s is None:
@@ -97,8 +87,6 @@ def avaliar(
             if f < 0:
                 msgs.append(f"furo excede a ponta interna da ranhura {n} em {-f:.2f} mm")
     status = Status.FORA_RANHURA if msgs else Status.OK
-    if sem_largura:
-        msgs.append("AVISO: largura da ranhura não informada; verificação com K não feita")
     return AvaliacaoRanhuras(status, fn, fp, tuple(msgs), internas)
 
 

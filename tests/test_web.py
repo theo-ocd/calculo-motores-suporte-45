@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from conftest import copiar_com_chapa_pendente
 from tensorcad.cli import app
 from tensorcad.loader import carregar_diretorio, carregar_padroes
 from tensorcad.web import api, servidor
@@ -26,8 +27,24 @@ def contexto() -> api.Contexto:
 
 
 @pytest.fixture(scope="module")
-def url(contexto):
-    srv = servidor.iniciar_em_thread(contexto)
+def contexto_ui(tmp_path_factory) -> api.Contexto:
+    """Dados dos testes de interface: só a CH-180 medida, como quando foram escritos.
+
+    Os testes de navegador partem da carcaça 180 (caso de referência R 2086/2161) e usam
+    a 200 como exemplo de chapa "a preencher". Com todas as chapas medidas a primeira
+    carcaça da lista passaria a ser a 160, então a interface roda sobre uma cópia dos
+    dados com 160, 200, 225 e 250 pendentes. Os dados reais são testados pela API.
+    """
+    pendentes = ("160", "200", "225", "250")
+    d = copiar_com_chapa_pendente(tmp_path_factory.mktemp("ui") / "data", *pendentes)
+    return api.Contexto(
+        carregar_diretorio(d), carregar_padroes(d / "padrao", estrito=False), d, d / "padrao"
+    )
+
+
+@pytest.fixture(scope="module")
+def url(contexto_ui):
+    srv = servidor.iniciar_em_thread(contexto_ui)
     yield servidor.url_de(srv)
     srv.shutdown()
     srv.server_close()
@@ -51,11 +68,23 @@ def test_api_carcacas_status(contexto) -> None:
     assert list(lista) == ["160", "180", "200", "225", "250"]
     c180 = lista["180"]
     assert c180["status"] == api.OK and c180["calculavel"] and c180["chapa"] == "CH-180"
-    assert c180["detalhe"] == "medidas completas (largura da ranhura não informada)"
+    assert c180["detalhe"] == "medidas completas"
     assert [m["carcaca"] for m in c180["motores"]] == ["180L", "180M"]
     for n in ("160", "200", "225", "250"):
-        assert lista[n]["status"] == api.ERRO and not lista[n]["calculavel"]
-        assert "a preencher" in lista[n]["detalhe"]
+        assert lista[n]["status"] == api.OK and lista[n]["calculavel"]
+        assert lista[n]["chapa"] == f"CH-{n}"
+
+
+def test_api_carcacas_chapa_pendente(dados_200_pendente: Path) -> None:
+    ctx = api.Contexto(
+        carregar_diretorio(dados_200_pendente),
+        carregar_padroes(dados_200_pendente / "padrao", estrito=False),
+        dados_200_pendente,
+        dados_200_pendente / "padrao",
+    )
+    c200 = next(c for c in api.carcacas(ctx) if c["carcaca"] == "200")
+    assert c200["status"] == api.ERRO and not c200["calculavel"]
+    assert "a preencher" in c200["detalhe"]
 
 
 def test_status_completa_e_sem_chapa(tmp_path: Path) -> None:

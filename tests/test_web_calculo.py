@@ -64,7 +64,6 @@ def test_calcular_alt_2110_e_motor_escolhido(ctx) -> None:
     ("corpo", "esperado"),
     [
         ({}, {"carcaca": "obrigatório", "R_min": "obrigatório", "R_max": "obrigatório"}),
-        ({"carcaca": "200", "R_min": 1, "R_max": 2}, {"carcaca": "medidas da chapa a preencher"}),
         ({"carcaca": "315", "R_min": 1, "R_max": 2}, {"carcaca": "fora da faixa"}),
         ({"carcaca": "180", "R_min": 2161, "R_max": 2086}, {"R_max": "maior ou igual"}),
         (
@@ -155,3 +154,15 @@ def test_post_calcular_no_servidor(ctx) -> None:
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_calcular_chapa_pendente(dados_200_pendente: Path) -> None:
+    ctx = api.Contexto(
+        carregar_diretorio(dados_200_pendente),
+        carregar_padroes(dados_200_pendente / "padrao", estrito=False),
+        dados_200_pendente,
+        dados_200_pendente / "padrao",
+    )
+    with pytest.raises(api.ErroEntrada) as exc:
+        api.calcular(ctx, {"carcaca": "200", "R_min": 1, "R_max": 2})
+    assert "medidas da chapa a preencher" in exc.value.erros["carcaca"]
