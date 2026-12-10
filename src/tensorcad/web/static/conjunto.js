@@ -3,6 +3,7 @@
 // C2: lê o PDF da Tabela de Raiação no servidor (/api/ler_pdf) e mostra para revisão.
 // C3: correia comum + trocas por linha → setups do conjunto (/api/conjunto), gravados na
 //     biblioteca ou num arquivo próprio do conjunto.
+// C4: altura única do conjunto (/api/altura_conjunto) para os setups marcados.
 // Usa os globais de app.js ($, obter, fmt, numero) e Setups.
 
 const Conjunto = (() => {
@@ -10,6 +11,8 @@ const Conjunto = (() => {
   let resultado = null; // último resultado de /api/conjunto
   let ajustes = {}; // {indice: {correia, polia_motor}}
   let polias = [];
+  let desmarcados = new Set();
+  let altura = null; // último resultado de /api/altura_conjunto // setups fora da gravação, pela 1ª linha (indices[0])
   let timer = null;
 
   const ROTULOS = [
@@ -118,6 +121,24 @@ const Conjunto = (() => {
     return inp;
   }
 
+  const chave = (s) => s.indices[0];
+  const marcado = (s) => !desmarcados.has(chave(s));
+
+  function caixaSelecao(ln, s) {
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.dataset.indice = ln.indice;
+    cb.setAttribute("aria-label", `gerar setup ${s.nome}`);
+    cb.checked = marcado(s);
+    cb.addEventListener("change", () => {
+      if (cb.checked) desmarcados.delete(chave(s));
+      else desmarcados.add(chave(s));
+      altura = null; // a seleção mudou: altura anterior não vale
+      render();
+    });
+    return cb;
+  }
+
   function render() {
     const dl = $("conjunto-cabecalho");
     const corpo = $("conjunto-linhas").tBodies[0];
@@ -127,13 +148,19 @@ const Conjunto = (() => {
     avisos.replaceChildren();
     $("conjunto-parametros").hidden = !leitura;
     const gerar = resultado ? resultado.setups.filter((s) => s.setup) : [];
-    $("btn-conjunto-gerar").disabled = !gerar.length;
-    $("btn-conjunto-salvar").disabled = !gerar.length;
+    const sel = gerar.filter(marcado);
+    $("btn-conjunto-gerar").disabled = !sel.length;
+    $("btn-conjunto-salvar").disabled = !sel.length;
+    const todos = $("conjunto-todos");
+    todos.disabled = !gerar.length;
+    todos.checked = gerar.length > 0 && sel.length === gerar.length;
+    todos.indeterminate = sel.length > 0 && sel.length < gerar.length;
     $("conjunto-resumo").textContent = resultado
-      ? `${gerar.length} setup(s) prontos` +
+      ? `${sel.length} de ${gerar.length} setup(s) marcados` +
         (resultado.setups.length > gerar.length ? `, ${resultado.setups.length - gerar.length} sem polia` : "") +
         (resultado.ignoradas.length ? `; sem acionamento: ${resultado.ignoradas.join(", ")}` : "")
       : "";
+    renderAltura();
     if (!leitura) {
       $("conjunto-arquivo").textContent = "nenhum arquivo lido";
       return;
@@ -157,6 +184,8 @@ const Conjunto = (() => {
       tr.dataset.indice = ln.indice;
       if (!ln.tem_acionamento) tr.classList.add("sem-acionamento");
       if (ln.duplo) tr.classList.add("par-duplo");
+      if (s && s.setup && !marcado(s)) tr.classList.add("desmarcada");
+      celula(tr, s && s.setup ? caixaSelecao(ln, s) : "", "sel");
       celula(tr, String(ln.indice), "num");
       celula(tr, ln.modelo || "—");
       celula(tr, ln.passagem);
@@ -186,6 +215,101 @@ const Conjunto = (() => {
       celula(tr, obs.join("; "), s && s.avisos.length ? "aviso-linha" : "");
       corpo.append(tr);
     }
+  }
+
+  const metodo = () => document.querySelector("input[name='conjunto-metodo']:checked").value;
+
+  function renderAltura() {
+    const sec = $("conjunto-altura");
+    const marcados = resultado ? resultado.setups.filter((s) => s.setup && marcado(s)) : [];
+    sec.hidden = !resultado;
+    $("btn-conjunto-altura").disabled = !marcados.length;
+    for (const el of sec.querySelectorAll(".so-conj-horizontal")) el.hidden = metodo() !== "horizontal";
+    const msg = $("conjunto-altura-msg");
+    const tab = $("conjunto-altura-tabela");
+    const corpo = tab.tBodies[0];
+    corpo.replaceChildren();
+    msg.className = "conjunto-altura-msg";
+    if (!altura) {
+      msg.textContent = marcados.length ? "" : "marque ao menos um setup";
+      tab.hidden = true;
+      return;
+    }
+    const mm = altura.metodo === "45";
+    const fol = (v) => (v == null ? "sem solução" : mm ? `${fmt(v, 2)} mm` : fmt(v, 2));
+    const nomeH = mm ? "H" : "altura do tubo";
+    let txt = altura.mensagem;
+    if (altura.altura != null) {
+      txt =
+        `${altura.ok ? "Altura única" : "Melhor altura (não atende todos)"}: ${nomeH} = ${fmt(altura.altura, 1)} mm` +
+        ` · folga mínima ${fol(altura.folga_minima)}` +
+        (altura.faixas.length
+          ? ` · faixa admissível ${altura.faixas.map(([a, b]) => `${fmt(a, 1)} a ${fmt(b, 1)}`).join("; ")}`
+          : "") +
+        `. ${altura.mensagem}`;
+    }
+    if (altura.excluidos.length) {
+      txt += ` · fora do cálculo: ${altura.excluidos.map((x) => `${x.nome} (${x.motivo})`).join("; ")}`;
+    }
+    msg.textContent = txt;
+    msg.classList.add(altura.ok ? "ok" : "falha");
+    tab.hidden = !altura.setups.length;
+    for (const x of altura.setups) {
+      const tr = document.createElement("tr");
+      if (x.limitante) tr.classList.add("limitante");
+      celula(tr, x.nome);
+      celula(tr, POSICAO[x.posicao] || x.posicao);
+      celula(tr, x.motor_id || "—");
+      const td = celula(tr, fol(x.folga), "num");
+      if (x.folga == null || x.folga < 0) td.classList.add("desvio-neg");
+      celula(tr, x.altura_propria == null ? "—" : `${fmt(x.altura_propria, 1)} mm`, "num");
+      const tp = celula(tr, x.folga_propria == null ? "—" : fol(x.folga_propria), "num");
+      if (x.folga_propria != null && x.folga_propria < 0) tp.classList.add("desvio-neg");
+      corpo.append(tr);
+    }
+  }
+
+  async function calcularAltura(ev) {
+    if (ev) ev.preventDefault();
+    if (!resultado) return;
+    const setups = resultado.setups
+      .filter((s) => s.setup && marcado(s))
+      .map((s) => ({
+        nome: `${s.setup.nome}${s.setup.sufixo}`,
+        carcaca: s.carcaca,
+        posicao: s.posicao,
+        R_min: s.setup.R_min,
+        R_max: s.setup.R_max,
+        banco2: s.posicao === "duplo" && s.setup.banco2
+          ? { R2_min: s.setup.banco2.R2_min, R2_max: s.setup.banco2.R2_max }
+          : null,
+      }));
+    const corpo = {
+      metodo: metodo(),
+      setups,
+      comprimento_tubo: $("conjunto-comprimento").value.trim() || null,
+      invertido: $("conjunto-invertido").checked,
+    };
+    const div = document.querySelector("#conjunto-altura-form .campo");
+    div.classList.remove("invalido");
+    div.querySelector(".erro-campo").textContent = "";
+    $("btn-conjunto-altura").disabled = true;
+    $("conjunto-altura-msg").textContent = "calculando…";
+    try {
+      altura = await obter("/api/altura_conjunto", { method: "POST", body: JSON.stringify(corpo) });
+    } catch (e) {
+      altura = null;
+      const campos = e.campos || {};
+      if (campos.comprimento_tubo) {
+        div.classList.add("invalido");
+        div.querySelector(".erro-campo").textContent = campos.comprimento_tubo;
+      }
+      renderAltura();
+      $("conjunto-altura-msg").textContent = Object.values(campos).join("; ") || e.message;
+      $("conjunto-altura-msg").classList.add("falha");
+      return;
+    }
+    renderAltura();
   }
 
   function marcar(erros) {
@@ -220,6 +344,7 @@ const Conjunto = (() => {
     }
     try {
       resultado = await obter("/api/conjunto", { method: "POST", body: JSON.stringify(corpo) });
+      altura = null; // setups recalculados: altura anterior não vale
       marcar({});
     } catch (e) {
       resultado = null;
@@ -240,6 +365,8 @@ const Conjunto = (() => {
     erro("");
     resultado = null;
     ajustes = {};
+    desmarcados = new Set();
+    altura = null;
     $("conjunto-arquivo").textContent = `lendo ${arq.name}…`;
     try {
       const pdf = base64(await arq.arrayBuffer());
@@ -256,7 +383,8 @@ const Conjunto = (() => {
     if (leitura) await calcular();
   }
 
-  const prontos = () => (resultado ? resultado.setups.filter((s) => s.setup).map((s) => s.setup) : []);
+  const prontos = () =>
+    resultado ? resultado.setups.filter((s) => s.setup && marcado(s)).map((s) => s.setup) : [];
 
   function gerar() {
     const lista = prontos();
@@ -286,6 +414,19 @@ const Conjunto = (() => {
     });
     for (const id of ["conjunto-correia", "conjunto-polia-maquina", "conjunto-rpm"]) {
       $(id).addEventListener("input", agendar);
+    }
+    $("conjunto-todos").addEventListener("change", (ev) => {
+      desmarcados = new Set();
+      altura = null;
+      if (!ev.target.checked && resultado) for (const s of resultado.setups) desmarcados.add(chave(s));
+      render();
+    });
+    $("conjunto-altura-form").addEventListener("submit", calcularAltura);
+    for (const el of document.querySelectorAll("input[name='conjunto-metodo'], #conjunto-invertido, #conjunto-comprimento")) {
+      el.addEventListener(el.type === "radio" || el.type === "checkbox" ? "change" : "input", () => {
+        altura = null;
+        renderAltura();
+      });
     }
     $("btn-conjunto-gerar").addEventListener("click", gerar);
     $("btn-conjunto-salvar").addEventListener("click", salvarArquivo);

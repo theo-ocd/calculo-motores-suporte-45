@@ -138,7 +138,8 @@ Respostas do usuário às perguntas abaixo e um **PDF de exemplo** no repositór
   linha: banco, setup (nome + sufixo), carcaça, polia do motor (auto ou trocada), rpm da
   máquina com o desvio (negativo em destaque), correia (vazia = a comum; L + 1000 no
   banco 2) e R_min/R_max. O cálculo refaz a cada mudança.
-- **"gerar setups na biblioteca"** grava os setups prontos na biblioteca da aba Setups (mesmo nome
+- Caixa de seleção por linha (todas marcadas ao ler; par com um motor marca as duas).
+- **"gerar setups marcados na biblioteca"** grava os setups marcados na biblioteca da aba Setups (mesmo nome
   substitui, sem duplicar). **"salvar biblioteca do conjunto .json"** baixa
   `setups_<diagrama>_<observação>.json` (formato `tensorcad-setups`).
 - Carcaça sem chapa (132, 280) gera o setup com aviso "chapa a preencher"; sem polia que
@@ -149,13 +150,30 @@ Respostas do usuário às perguntas abaixo e um **PDF de exemplo** no repositór
 - Testes: `tests/test_conjunto.py` (núcleo, tabela de potências, API) e o fluxo no
   navegador em `tests/test_conjunto_web.py`.
 
-### C4: Altura única do conjunto
-Para os setups escolhidos e o método (45° ou horizontal), calcular a interseção das faixas
-admissíveis de cada um e sugerir a altura que **maximiza a menor folga entre todos**
-(mesmo critério usado hoje por caso). Se a interseção for vazia, mostrar quais setups
-impedem e por quanto.
-- Motor sozinho no banco 2 (par com dois motores): posicionado em relação a **O2**.
-- Carcaça "S/M" do catálogo: usa a **maior** (250S/M → 250M; 225S/M → 225M).
+### C4: Altura única do conjunto — feita
+- `tensorcad/altura_conjunto.py` (núcleo puro): para os setups e o método, procura a altura
+  comum que **maximiza a menor folga entre todos** (o mesmo critério de cada caso, aplicado
+  ao mínimo de todos). Faixa admissível = alturas em que todos têm folga ≥ 0.
+  - tubo 45°: altura H; folga em mm nas ranhuras (0 % e 3 %); no motor único de banco
+    duplo, também o curso entre os arcos R1 e R2 (como no caso individual).
+  - tubo horizontal: altura do tubo; folga relativa de g e x (1 = meio dos cursos);
+    comprimento do tubo e "motor invertido" valem para o conjunto todo.
+- Motor sozinho no banco 2 (par com dois motores): conta a partir de **O2** (540 acima
+  de O1), ou seja, o mesmo cálculo com o piso/laje 540 mais abaixo.
+- Motor da base: o nome do catálogo quando existe (160M, 200L); carcaça "S/M" usa a
+  **maior** (maior B: 250S/M → 250M; 225S/M → 225M). Carcaça sem chapa (132, 280) fica
+  fora do cálculo e é listada.
+- `POST /api/altura_conjunto`: método, setups (nome, carcaça, posição, R_min/R_max e, no
+  duplo, R2_min/R2_max) e, no horizontal, comprimento do tubo e invertido. Devolve a
+  altura, a folga mínima, as faixas e, por setup, motor, folga no conjunto, altura e folga
+  próprias (do setup sozinho) e quem limita.
+- Tela: seção **"Altura única do conjunto"** abaixo da tabela, com os setups marcados:
+  método (45° / horizontal), botão **"calcular altura única"** (≈ 3 s; não recalcula a cada
+  tecla) e a tabela por setup com o limitante em destaque. "Folga própria" negativa = o
+  setup não cabe nem sozinho. Mudou seleção, correia ou método: o resultado anterior some.
+- Exemplo (PDF sintético, L 5000): 45° → melhor H = 1.616,4, o par C1A+C2A não cabe nem
+  sozinho (−12,75 mm, curso entre os arcos); sem ele, altura única com folga > 0.
+  Horizontal (tubo 1500) → altura 1.574,9, faixa 1.511,4 a 1.597,5.
 
 ### C5: Saídas
 Cada setup do conjunto vira um caso salvo individualmente, com todas as medidas, numa

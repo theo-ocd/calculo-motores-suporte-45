@@ -35,6 +35,7 @@ ROTAS_POST: dict[str, RotaPost] = {
     "/api/biblioteca": api.biblioteca,
     "/api/ler_pdf": api.ler_pdf,
     "/api/conjunto": api.conjunto,
+    "/api/altura_conjunto": api.altura_conjunto,
 }
 RotaArquivo = Callable[[api.Contexto, Any], tuple[bytes, str]]
 ROTAS_POST_ARQUIVO: dict[str, RotaArquivo] = {

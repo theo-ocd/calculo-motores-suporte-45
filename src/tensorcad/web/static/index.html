@@ -162,17 +162,41 @@
       <div class="tabela-rolagem">
         <table id="conjunto-linhas" class="tabela tabela-conjunto">
           <thead>
-            <tr><th class="num">#</th><th>Modelo</th><th>Passagem</th><th class="num">RPM exigida</th><th class="num">Motor (kW)</th><th>Banco</th><th>Setup</th><th>Carcaça</th><th>Polia motor</th><th class="num">RPM máquina</th><th>Correia</th><th class="num">R<sub>min</sub> / R<sub>max</sub></th><th>Observação</th></tr>
+            <tr><th class="sel"><input type="checkbox" id="conjunto-todos" checked aria-label="selecionar todos os setups"></th><th class="num">#</th><th>Modelo</th><th>Passagem</th><th class="num">RPM exigida</th><th class="num">Motor (kW)</th><th>Banco</th><th>Setup</th><th>Carcaça</th><th>Polia motor</th><th class="num">RPM máquina</th><th>Correia</th><th class="num">R<sub>min</sub> / R<sub>max</sub></th><th>Observação</th></tr>
           </thead>
           <tbody></tbody>
         </table>
       </div>
       <div class="botoes-casos">
-        <button type="button" id="btn-conjunto-gerar" class="botao-mini principal" disabled title="Salvar os setups do conjunto na biblioteca (o mesmo nome é substituído)">gerar setups na biblioteca</button>
-        <button type="button" id="btn-conjunto-salvar" class="botao-mini" disabled title="Salvar só os setups deste PDF num arquivo de biblioteca">salvar biblioteca do conjunto .json</button>
+        <button type="button" id="btn-conjunto-gerar" class="botao-mini principal" disabled title="Salvar os setups marcados na biblioteca (o mesmo nome é substituído)">gerar setups marcados na biblioteca</button>
+        <button type="button" id="btn-conjunto-salvar" class="botao-mini" disabled title="Salvar os setups marcados deste PDF num arquivo de biblioteca">salvar biblioteca do conjunto .json</button>
         <span id="conjunto-resumo" class="dica"></span>
       </div>
-      <p class="dica">Lidos do PDF: modelo, passagem, RPM exigida da máquina e potência do motor; o resto da tabela é ignorado. MDDQ e MDDZ são banco duplo; MDDY e MDDP, banco simples. Valor numa célula que cobre duas linhas vale para as duas (marcado como "mesclado"). Polia: a menor com rpm da máquina ≥ 98 % da exigida (troque por linha). Par duplo com um motor (kW mesclado) vira um setup com banco 2; com dois motores, um setup por linha e a 1ª linha fica com a correia + 1000.</p>
+      <p class="dica">Marque as linhas que viram setup (par duplo com um motor marca as duas). Lidos do PDF: modelo, passagem, RPM exigida da máquina e potência do motor; o resto da tabela é ignorado. MDDQ e MDDZ são banco duplo; MDDY e MDDP, banco simples. Valor numa célula que cobre duas linhas vale para as duas (marcado como "mesclado"). Polia: a menor com rpm da máquina ≥ 98 % da exigida (troque por linha). Par duplo com um motor (kW mesclado) vira um setup com banco 2; com dois motores, um setup por linha e a 1ª linha fica com a correia + 1000.</p>
+      <section id="conjunto-altura" class="conjunto-altura" aria-label="Altura única do conjunto" hidden>
+        <h3>Altura única do conjunto</h3>
+        <form id="conjunto-altura-form" class="linha-parametros" autocomplete="off" novalidate>
+          <fieldset class="seletor-layout" aria-label="Método">
+            <label><input type="radio" name="conjunto-metodo" value="45" checked> tubo 45°</label>
+            <label><input type="radio" name="conjunto-metodo" value="horizontal"> tubo horizontal</label>
+          </fieldset>
+          <div class="campo so-conj-horizontal" data-campo="comprimento_tubo" hidden>
+            <label for="conjunto-comprimento">Comprimento do tubo (mm)</label>
+            <input id="conjunto-comprimento" inputmode="decimal">
+            <p class="erro-campo"></p>
+          </div>
+          <label class="so-conj-horizontal" hidden><input type="checkbox" id="conjunto-invertido"> motor invertido</label>
+          <button type="submit" id="btn-conjunto-altura" class="botao-mini principal">calcular altura única</button>
+        </form>
+        <p id="conjunto-altura-msg" class="conjunto-altura-msg" role="status"></p>
+        <table id="conjunto-altura-tabela" class="tabela tabela-conjunto" hidden>
+          <thead>
+            <tr><th>Setup</th><th>Banco</th><th>Motor</th><th class="num">Folga no conjunto</th><th class="num">Altura própria</th><th class="num">Folga própria</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p class="dica">Usa os setups marcados. A altura maximiza a menor folga entre todos (mm nas ranhuras no 45°; folga relativa de g e x no horizontal, 1 = meio do curso). Motor sozinho no banco 2 conta a partir de O2. Carcaça "S/M" do catálogo usa a maior (250M, 225M). Carcaça sem chapa fica de fora. "Folga própria" negativa: o setup não cabe nem sozinho.</p>
+      </section>
     </div>
   </div>
 

@@ -141,5 +141,21 @@ conferência:
 - **Polia trocada abaixo do limite de 2 %:** aceita, com aviso (a troca é do usuário).
 - Carcaça "S/M" do catálogo ("250S/M", "225S/M"). **Resposta (C4):** o layout usa o
   **maior** (250M, 225M).
-- Botão "importar conjunto (PDF)…" ficou maior e em outra cor (azul do banco 2), separado
-  dos botões da biblioteca (pedido após o teste da v0.6.51).
+- Botão "importar conjunto (PDF)…" ficou maior, em largura total e no verde do app
+  (preenchido), separado dos botões da biblioteca (pedido após o teste da v0.6.51).
+- Seleção por linha (confirmada): caixa em cada linha com setup; todas marcadas ao ler o
+  PDF; o par com um motor marca e desmarca as duas linhas juntas; "gerar" e "salvar" usam
+  só as marcadas.
+
+## Setups em conjunto — C4 (branch feature/sc-c4-altura)
+
+Decisões de implementação, para conferência:
+
+- **Motor da base:** a base só tem os motores de referência IEC 4 polos (um ou dois por
+  carcaça). As medidas da chapa/pé dependem da carcaça (IEC 60072), não dos polos, então o
+  motor 6 polos do PDF usa o IEC da mesma carcaça. "S/M" → o de maior B (confirmado: maior).
+- **Horizontal:** comprimento do tubo e motor invertido são os mesmos para o conjunto todo.
+- **Folga do conjunto:** a mesma de cada caso (mm no 45°, relativa no horizontal); a
+  altura maximiza a menor delas. Setup que não cabe nem sozinho aparece com folga própria
+  negativa e impede a faixa.
+- **Cálculo sob demanda** (botão), não a cada tecla: leva ≈ 3 s com 8 setups.

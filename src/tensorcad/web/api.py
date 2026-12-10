@@ -955,3 +955,145 @@ def conjunto(ctx: Contexto, corpo: Any) -> dict[str, Any]:
         "avisos": list(r.avisos),
         "parametros": {"correia": L, "polia_maquina": D, "rpm_motor": rpm, "polos": polos},
     }
+
+
+# --------------------------------------------------------------------------- altura única (C4)
+
+METODOS_ALTURA = ("45", "horizontal")
+
+
+def motor_do_catalogo(ctx: Contexto, carcaca: str) -> tuple[str, Any] | str:
+    """Carcaça do catálogo ("250S/M", "160M") → (número, motor da base) ou o motivo.
+
+    Igual ao nome da base quando existe (160M → 160M); com mais de uma opção ("S/M"),
+    o **maior** (maior B, ex. 250S/M → 250M; 225S/M → 225M) — resposta do usuário na C4.
+    """
+    from tensorcad.conjunto import numero_carcaca
+
+    num = numero_carcaca(carcaca)
+    info = {c["carcaca"]: c for c in carcacas(ctx)}.get(num)
+    if info is None:
+        return f"chapa da carcaça {num} a preencher"
+    if not info["calculavel"]:
+        return f"chapa da carcaça {num} a preencher ({info['detalhe']})"
+    motores = [ctx.base.motores[m["motor_id"]] for m in info["motores"]]
+    exato = [m for m in motores if m.carcaca == carcaca]
+    if exato:
+        return num, exato[0]
+    letras = set(carcaca[len(num) :].replace("/", ""))
+    candidatos = [m for m in motores if set(m.carcaca[len(num) :]) <= letras] or motores
+    return num, max(candidatos, key=lambda m: (m.B, m.motor_id))
+
+
+def altura_conjunto(ctx: Contexto, corpo: Any) -> dict[str, Any]:
+    """Altura única do conjunto (C4).
+
+    Entradas: metodo ("45" ou "horizontal"), setups [{nome, carcaca (do catálogo),
+    posicao, R_min, R_max, banco2 {R2_min, R2_max} opcional}] e, no horizontal,
+    comprimento_tubo e invertido."""
+    from tensorcad import altura_conjunto as ac
+
+    if not isinstance(corpo, dict):
+        raise ErroEntrada({"(corpo)": "esperado um objeto JSON"})
+    erros: dict[str, str] = {}
+    metodo = str(corpo.get("metodo") or "")
+    if metodo not in METODOS_ALTURA:
+        erros["metodo"] = "escolha 45 ou horizontal"
+    brutos = corpo.get("setups")
+    if not isinstance(brutos, list) or not brutos:
+        erros["setups"] = "nenhum setup marcado"
+        brutos = []
+    comp = None
+    if metodo == "horizontal":
+        comp = _num(corpo, "comprimento_tubo", erros, obrigatorio=True, positivo=True)
+    lidos: list[tuple[str, str, str, float, float, banco_duplo.ConfigBancoDuplo | None]] = []
+    for i, s in enumerate(brutos):
+        if not isinstance(s, dict):
+            erros[f"setups[{i}]"] = "esperado um objeto"
+            continue
+        sub: dict[str, str] = {}
+        r_min = _num(s, "R_min", sub, obrigatorio=True, positivo=True)
+        r_max = _num(s, "R_max", sub, obrigatorio=True, positivo=True)
+        b2 = None
+        if isinstance(s.get("banco2"), dict):
+            r2a = _num(s["banco2"], "R2_min", sub, obrigatorio=True, positivo=True)
+            r2b = _num(s["banco2"], "R2_max", sub, obrigatorio=True, positivo=True)
+            if r2a is not None and r2b is not None:
+                b2 = banco_duplo.ConfigBancoDuplo(r2a, r2b, ctx.dy_banco2)
+        erros.update({f"setups[{i}].{k}": v for k, v in sub.items()})
+        if not sub and r_min is not None and r_max is not None:
+            lidos.append(
+                (
+                    str(s.get("nome") or f"setup {i + 1}"),
+                    str(s.get("carcaca") or ""),
+                    str(s.get("posicao") or "simples"),
+                    r_min,
+                    r_max,
+                    b2,
+                )
+            )
+    if erros:
+        raise ErroEntrada(erros)
+
+    cfg = ConfigProjeto(y_piso=ctx.y_piso, x_tubo=ctx.x_tubo)
+    par = None
+    if metodo == "horizontal":
+        assert comp is not None
+        try:
+            fixos = carregar_parametros_th(ctx.dir_padroes)
+        except FileNotFoundError:
+            fixos = {}
+        par = th.ParametrosTH(
+            comprimento_tubo=comp,
+            invertido=bool(corpo.get("invertido")),
+            x_linha=ctx.x_tubo,
+            y_laje=ctx.y_piso,
+            **fixos,
+        )
+    itens = []
+    excluidos = []
+    motores: dict[str, str] = {}
+    for nome, carc, posicao, r_min, r_max, b2 in lidos:
+        achado = motor_do_catalogo(ctx, carc) if carc else "sem carcaça"
+        if isinstance(achado, str):
+            excluidos.append({"nome": nome, "motivo": achado})
+            continue
+        num, motor = achado
+        motores[nome] = motor.motor_id
+        if par is None:
+            chapa, ranhuras = ctx.padroes.linhas[num].como_padrao()
+            e = EntradaCaso(
+                nome,
+                motor,
+                chapa,
+                {r.ranhura_n: r.como_ranhura(motor.carcaca) for r in ranhuras},
+                r_min,
+                r_max,
+            )
+            itens.append(ac.item_45(nome, posicao, e, cfg, b2))
+        else:
+            e_th = th.EntradaTH(nome, motor, r_min, r_max, banco2=b2)
+            itens.append(ac.item_horizontal(nome, posicao, e_th, par, ctx.dy_banco2))
+    r = ac.resolver(metodo, itens)  # type: ignore[arg-type]
+    return {
+        "metodo": metodo,
+        "altura": r.altura,
+        "folga_minima": r.folga_minima,
+        "unidade_folga": "mm" if metodo == "45" else "relativa",
+        "faixas": [list(f) for f in r.faixas],
+        "ok": r.ok,
+        "mensagem": r.mensagem,
+        "setups": [
+            {
+                "nome": s.nome,
+                "posicao": s.posicao,
+                "motor_id": motores.get(s.nome),
+                "folga": s.folga,
+                "altura_propria": s.altura_propria,
+                "folga_propria": s.folga_propria,
+                "limitante": s.limitante,
+            }
+            for s in r.por_setup
+        ],
+        "excluidos": excluidos,
+    }
