@@ -209,9 +209,17 @@ biblioteca do conjunto .json").
 - Testes: `tests/test_conjunto_saidas.py` e o fluxo no navegador em
   `tests/test_conjunto_web.py`.
 
-### C6: Tutorial
-Etapas novas do tutorial para o botão "importar conjunto" e a tela do conjunto (sempre só
-ilustrativo, sem afetar funções).
+### C6: Tutorial — feita (PR do T8)
+Etapas novas no tutorial, sempre só ilustrativas (não leem arquivo, não chamam a API e não
+alteram dados):
+- "Limpar biblioteca" (aba Setups);
+- "Importar conjunto (PDF)" (o botão);
+- "Ler a Tabela de Raiação", "Setups por linha" e "Gerar, altura única e layout", com a
+  tela do conjunto aberta por cima, vazia. A tela volta ao estado original ao sair.
+
+Textos atualizados: o caso ativo (caso a partir de O2) e "Salvar e exportar" (aba
+CONJUNTO). A etapa "Casos a partir de setups" passou para depois do caso ativo, a nova
+ordem da tela.
 
 ## Respostas da rodada 2 (C0 fechada)
 

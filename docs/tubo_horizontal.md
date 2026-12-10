@@ -237,7 +237,9 @@ Conferência (250M, tubo de 2000, R1 1839 / 1894):
   - O único efeito é mostrar a tela da etapa (Setups ou Layout) e voltar à aba original
     ao sair.
 - 16 etapas (aba Setups, layout, projeto, banco duplo, casos, setups, caso ativo,
-  dimensões, desenho, resultado, posições, salvar e exportar). As etapas de elementos
+  dimensões, desenho, resultado, posições, salvar e exportar). Com os setups em conjunto
+  (C6), mais 5: limpar biblioteca, importar conjunto e três etapas da tela do conjunto,
+  que é mostrada por cima e fechada ao sair. As etapas de elementos
   ocultos são puladas (ex.: campos do outro layout).
 - Teste de navegador: percorre todas as etapas e confere que projeto, biblioteca e
   resultado ficam idênticos, que nenhuma chamada à API é feita e que a aba é restaurada.

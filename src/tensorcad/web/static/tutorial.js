@@ -2,21 +2,31 @@
 // tensorcad — tutorial interativo (T8). Só ilustrativo: lê a página e desenha uma camada
 // por cima (destaque + legenda). Não chama funções do programa, não envia nada ao
 // servidor e não altera dados; a camada bloqueia cliques na página enquanto está aberta.
-// O único efeito visível é mostrar a tela de cada etapa (aba Setups ou Layout) e voltar à
-// aba original ao sair.
+// O único efeito visível é mostrar a tela de cada etapa (aba Setups ou Layout, ou a tela
+// "importar conjunto" por cima) e voltar ao estado original ao sair.
 
 const Tutorial = (() => {
-  // aba: "setups" ou "layout"; alvo: seletor (o 1º visível é destacado; etapas sem alvo
+  // aba: "setups", "layout" ou "conjunto" (tela de importar conjunto, sobre Setups); alvo: seletor (o 1º visível é destacado; etapas sem alvo
   // visível são puladas, ex.: campos de outro layout)
   const ETAPAS = [
     { aba: "layout", alvo: ".abas", titulo: "Duas telas",
       texto: "Setups: monte as transmissões (polias, correia, rpm). Layout: crie os casos, calcule e exporte. Este tutorial só mostra; nada é alterado." },
     { aba: "setups", alvo: "#lista-setups, #tela-setups aside", titulo: "Biblioteca de setups",
       texto: "Setups salvos ficam aqui (neste navegador). Novo, duplicar e excluir. A biblioteca pode ser salva num arquivo .json próprio e aberta em outros projetos." },
+    { aba: "setups", alvo: "#btn-biblioteca-limpar", titulo: "Limpar biblioteca",
+      texto: "Para recomeçar outro projeto: apaga todos os setups deste navegador (pede confirmação; salve o .json antes se quiser guardar). Os casos já criados ficam como estão." },
     { aba: "setups", alvo: "#form-setup", titulo: "Montar um setup",
       texto: "Nome, polia da máquina (355), polia do motor (125 a 280), comprimento da correia SPB e rpm do motor (WEG 60 Hz). Opcional: banco 2 para calcular R2." },
     { aba: "setups", alvo: "#setup-status", titulo: "Resultado do setup",
       texto: "R_min (0 %), R a 2 % (referência) e R_max (3 %) pela planilha de correias, rpm da máquina e o sufixo do caso (ex.: -170-5000). \"salvar setup\" guarda na biblioteca." },
+    { aba: "setups", alvo: "#btn-conjunto", titulo: "Importar conjunto (PDF)",
+      texto: "Monta os setups de todos os motores de uma vez a partir do PDF da Tabela de Raiação. As próximas etapas mostram essa tela (vazia; o tutorial não lê nenhum arquivo)." },
+    { aba: "conjunto", alvo: "#btn-conjunto-pdf", titulo: "Ler a Tabela de Raiação",
+      texto: "Escolha o PDF. São lidos o cabeçalho (diagrama, observação, cliente, Hz e polos → rpm do motor) e, por linha, modelo, passagem, RPM exigida e kW. Confira a leitura antes de gerar." },
+    { aba: "conjunto", alvo: "#conjunto-linhas", titulo: "Setups por linha",
+      texto: "Informe a correia comum L (banco 2: L + 1000). Em cada linha: marcar, polia da máquina (vazio = 355), rpm do motor (padrão = o do PDF), polia do motor (auto = a menor que atinge 98 % da RPM exigida) e correia. Carcaça pela potência. Par MDDQ/MDDZ com um motor vira um setup duplo; com dois motores, um setup por linha." },
+    { aba: "conjunto", alvo: "#btn-conjunto-gerar", titulo: "Gerar, altura única e layout",
+      texto: "\"gerar setups marcados\" grava na biblioteca; \"salvar … .json\" guarda num arquivo. Depois, abaixo da tabela, \"Altura única do conjunto\" (tubo 45° ou horizontal) sugere uma altura para todos, com as folgas por setup (no horizontal também em mm), e \"levar para o layout\" cria um projeto novo com um caso por setup." },
     { aba: "layout", alvo: ".seletor-layout", titulo: "Opção de layout",
       texto: "Tubo inclinado 45° ou tubo horizontal. Cada layout tem a sua lista de casos; trocar não apaga nada." },
     { aba: "layout", alvo: "[data-campo='cota']", titulo: "Altura H do apoio (45°)",
@@ -27,12 +37,12 @@ const Tutorial = (() => {
       texto: "Liga o segundo centro de arcos O2 (540 mm acima de O1). Cada caso passa a ter R2_min e R2_max; o motor deve ficar a ≥ R1 de O1 e ≤ R2 de O2." },
     { aba: "layout", alvo: "#lista-casos", titulo: "Casos em memória",
       texto: "Todos os casos ficam na memória. Clique num caso para voltar a ele; \"+ novo caso\", duplicar e excluir logo abaixo. O ponto mostra o status." },
-    { aba: "layout", alvo: "#lista-setups-layout", titulo: "Casos a partir de setups",
-      texto: "\"+ caso\" cria um caso com R e sufixo travados pelo setup (⚙ na lista). Se o setup mudar, o caso avisa e oferece \"atualizar do setup\"." },
     { aba: "layout", alvo: "[data-campo='caso_id']", titulo: "Caso ativo",
-      texto: "Nome do caso, carcaça, motor e os raios R_min (0 %) e R_max (3 %). Em casos de setup, só o nome antes do sufixo é editável." },
+      texto: "Nome do caso, carcaça, motor e os raios R_min (0 %) e R_max (3 %). Em casos de setup, só o nome antes do sufixo é editável. Caso de motor sozinho no banco 2 (vindo do conjunto) conta a partir de O2." },
     { aba: "layout", alvo: "#painel-dimensoes", titulo: "Dimensões (45°)",
       texto: "Medidas padrão da chapa e do motor da carcaça. Altere para simular; o que difere do padrão fica destacado." },
+    { aba: "layout", alvo: "#lista-setups-layout", titulo: "Casos a partir de setups",
+      texto: "\"+ caso\" cria um caso com R e sufixo travados pelo setup (⚙ na lista). Se o setup mudar, o caso avisa e oferece \"atualizar do setup\"." },
     { aba: "layout", alvo: ".area-desenho", titulo: "Desenho",
       texto: "Roda do mouse aproxima, arrastar move, duplo clique enquadra. Passe o mouse para ver os valores. As caixas no topo ligam e desligam as camadas." },
     { aba: "layout", alvo: "#status", titulo: "Resultado",
@@ -40,7 +50,7 @@ const Tutorial = (() => {
     { aba: "layout", alvo: "#posicoes, #posicoes-th", titulo: "Posições do motor",
       texto: "Posições a 0 % e 3 % na altura recomendada (rec) e na informada (inf). No tubo horizontal: g, x e folgas; com a altura informada, g pode ser ajustado de 1 em 1 mm." },
     { aba: "layout", alvo: ".acoes", titulo: "Salvar e exportar",
-      texto: "Salvar e abrir o projeto (.json), exportar a planilha .xlsx (uma aba por caso, com gráficos) e limpar a memória (pede confirmação)." },
+      texto: "Salvar e abrir o projeto (.json), exportar a planilha .xlsx (uma aba por caso, com gráficos; projeto vindo do conjunto ganha a aba CONJUNTO) e limpar a memória (pede confirmação)." },
   ];
 
   let raiz = null;
@@ -49,6 +59,7 @@ const Tutorial = (() => {
   let visiveis = [];
   let i = 0;
   let abaOriginal = null;
+  let conjuntoOculto = true; // estado original da tela "importar conjunto"
 
   const visivel = (el) => {
     if (!el) return false;
@@ -56,10 +67,15 @@ const Tutorial = (() => {
     return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
   };
 
-  // mostra a tela da etapa (só a visualização: mesmo efeito de clicar na aba)
+  // mostra a tela da etapa (só a visualização: mesmo efeito de clicar na aba ou no botão
+  // "importar conjunto", sem chamar nenhuma função do programa)
   function verAba(aba) {
-    document.body.dataset.aba = aba;
-    for (const b of document.querySelectorAll(".abas button")) b.classList.toggle("ativa", b.dataset.aba === aba);
+    const sobre = aba === "conjunto";
+    const tela = sobre ? "setups" : aba;
+    document.body.dataset.aba = tela;
+    for (const b of document.querySelectorAll(".abas button")) b.classList.toggle("ativa", b.dataset.aba === tela);
+    const c = document.getElementById("conjunto");
+    if (c) c.hidden = !sobre;
   }
   function alvoDe(etapa) {
     verAba(etapa.aba);
@@ -145,6 +161,8 @@ const Tutorial = (() => {
   function abrir() {
     if (raiz) return;
     abaOriginal = document.body.dataset.aba || "layout";
+    const c = document.getElementById("conjunto");
+    conjuntoOculto = c ? c.hidden : true;
     // etapas com alvo visível agora (ex.: campos do layout ativo)
     visiveis = ETAPAS.filter((e) => alvoDe(e));
     verAba(abaOriginal);
@@ -162,6 +180,8 @@ const Tutorial = (() => {
     document.removeEventListener("keydown", teclas, true);
     window.removeEventListener("resize", reposicionar);
     verAba(abaOriginal);
+    const c = document.getElementById("conjunto");
+    if (c) c.hidden = conjuntoOculto;
   }
 
   function iniciar() {

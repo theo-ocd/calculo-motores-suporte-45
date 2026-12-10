@@ -902,6 +902,10 @@ def test_tutorial_so_ilustrativo(url: str) -> None:
             # 45° ativo: etapas do tubo horizontal ficam de fora; as de Setups entram
             assert "Tubo horizontal" not in etapas and "Dimensões (45°)" in etapas
             assert "Biblioteca de setups" in etapas and len(etapas) >= 12
+            # etapas novas: limpar biblioteca e importar conjunto (tela por cima, vazia)
+            for t in ("Limpar biblioteca", "Importar conjunto (PDF)", "Setups por linha"):
+                assert t in etapas
+            assert etapas.index("Caso ativo") < etapas.index("Casos a partir de setups")
             vistas = set()
             for k in range(len(etapas)):
                 assert pg.inner_text(".tutorial-passo") == f"{k + 1} de {len(etapas)}"
@@ -913,9 +917,17 @@ def test_tutorial_so_ilustrativo(url: str) -> None:
                 pg.keyboard.type("9")
                 if k == 1:
                     assert pg.evaluate("document.body.dataset.aba") == "setups"
+                titulo = pg.inner_text(".tutorial-titulo")
+                no_conjunto = titulo in (
+                    "Ler a Tabela de Raiação",
+                    "Setups por linha",
+                    "Gerar, altura única e layout",
+                )
+                assert pg.locator("#conjunto").is_visible() == no_conjunto
                 pg.click("[data-t='proximo']")
             assert not pg.evaluate("Tutorial.aberto()") and vistas == set(etapas)
             assert pg.evaluate("document.body.dataset.aba") == "layout"  # volta à aba original
+            assert pg.locator("#conjunto").is_hidden()  # tela do conjunto volta a ficar fechada
             # Esc fecha; setas navegam
             pg.click("#btn-tutorial")
             pg.keyboard.press("ArrowRight")
