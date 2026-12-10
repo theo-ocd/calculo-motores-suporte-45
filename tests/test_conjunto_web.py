@@ -163,12 +163,14 @@ def test_gerar_setups_do_conjunto_no_navegador(ctx) -> None:
                 pg.fill("#conjunto-correia", "5000")
                 pg.wait_for_function(
                     "document.querySelector('#conjunto-resumo').textContent"
-                    ".startsWith('8 setup(s) prontos')",
+                    ".startsWith('8 de 8 setup(s) marcados')",
                     timeout=10_000,
                 )
                 t1 = pg.locator("#conjunto-linhas tr[data-indice='1']")
                 assert "180" in t1.locator("select").inner_text()
-                assert t1.locator("input").get_attribute("placeholder") == "6.000"
+                assert (
+                    t1.locator("input[inputmode=decimal]").get_attribute("placeholder") == "6.000"
+                )
                 assert "banco 2" in t1.inner_text()
                 # troca da polia da C7 (linha 10): recalcula
                 c7 = pg.locator("#conjunto-linhas tr[data-indice='10']")
@@ -178,6 +180,27 @@ def test_gerar_setups_do_conjunto_no_navegador(ctx) -> None:
                     ".innerText.includes('540,8')",
                     timeout=10_000,
                 )
+                # seleção: o par com um motor (linhas 5 e 6) sai junto; linha sem setup sem caixa
+                assert (
+                    pg.locator("#conjunto-linhas tr[data-indice='9'] input[type=checkbox]").count()
+                    == 0
+                )
+                pg.uncheck("#conjunto-linhas tr[data-indice='5'] input[type=checkbox]")
+                assert not pg.is_checked(
+                    "#conjunto-linhas tr[data-indice='6'] input[type=checkbox]"
+                )
+                assert pg.inner_text("#conjunto-resumo").startswith("7 de 8")
+                assert pg.evaluate("document.querySelector('#conjunto-todos').indeterminate")
+                pg.click("#btn-conjunto-gerar")
+                lib = pg.evaluate("JSON.parse(localStorage.getItem('tensorcad.setups.v1'))")
+                nomes = [s["nome"] for s in lib["setups"]]
+                assert len(nomes) == 7 and "C1A+C2A" not in nomes
+                pg.click("#conjunto-todos")  # parcial → todos
+                assert pg.inner_text("#conjunto-resumo").startswith("8 de 8")
+                pg.uncheck("#conjunto-todos")
+                assert pg.locator("#btn-conjunto-gerar").is_disabled()
+                pg.check("#conjunto-todos")
+                assert pg.inner_text("#conjunto-resumo").startswith("8 de 8")
                 pg.click("#btn-conjunto-gerar")
                 lib = pg.evaluate("JSON.parse(localStorage.getItem('tensorcad.setups.v1'))")
                 nomes = [s["nome"] for s in lib["setups"]]

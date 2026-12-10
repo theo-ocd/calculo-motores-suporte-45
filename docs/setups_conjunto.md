@@ -138,7 +138,8 @@ Respostas do usuário às perguntas abaixo e um **PDF de exemplo** no repositór
   linha: banco, setup (nome + sufixo), carcaça, polia do motor (auto ou trocada), rpm da
   máquina com o desvio (negativo em destaque), correia (vazia = a comum; L + 1000 no
   banco 2) e R_min/R_max. O cálculo refaz a cada mudança.
-- **"gerar setups na biblioteca"** grava os setups prontos na biblioteca da aba Setups (mesmo nome
+- Caixa de seleção por linha (todas marcadas ao ler; par com um motor marca as duas).
+- **"gerar setups marcados na biblioteca"** grava os setups marcados na biblioteca da aba Setups (mesmo nome
   substitui, sem duplicar). **"salvar biblioteca do conjunto .json"** baixa
   `setups_<diagrama>_<observação>.json` (formato `tensorcad-setups`).
 - Carcaça sem chapa (132, 280) gera o setup com aviso "chapa a preencher"; sem polia que

@@ -10,6 +10,7 @@ const Conjunto = (() => {
   let resultado = null; // último resultado de /api/conjunto
   let ajustes = {}; // {indice: {correia, polia_motor}}
   let polias = [];
+  let desmarcados = new Set(); // setups fora da gravação, pela 1ª linha (indices[0])
   let timer = null;
 
   const ROTULOS = [
@@ -118,6 +119,23 @@ const Conjunto = (() => {
     return inp;
   }
 
+  const chave = (s) => s.indices[0];
+  const marcado = (s) => !desmarcados.has(chave(s));
+
+  function caixaSelecao(ln, s) {
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.dataset.indice = ln.indice;
+    cb.setAttribute("aria-label", `gerar setup ${s.nome}`);
+    cb.checked = marcado(s);
+    cb.addEventListener("change", () => {
+      if (cb.checked) desmarcados.delete(chave(s));
+      else desmarcados.add(chave(s));
+      render();
+    });
+    return cb;
+  }
+
   function render() {
     const dl = $("conjunto-cabecalho");
     const corpo = $("conjunto-linhas").tBodies[0];
@@ -127,10 +145,15 @@ const Conjunto = (() => {
     avisos.replaceChildren();
     $("conjunto-parametros").hidden = !leitura;
     const gerar = resultado ? resultado.setups.filter((s) => s.setup) : [];
-    $("btn-conjunto-gerar").disabled = !gerar.length;
-    $("btn-conjunto-salvar").disabled = !gerar.length;
+    const sel = gerar.filter(marcado);
+    $("btn-conjunto-gerar").disabled = !sel.length;
+    $("btn-conjunto-salvar").disabled = !sel.length;
+    const todos = $("conjunto-todos");
+    todos.disabled = !gerar.length;
+    todos.checked = gerar.length > 0 && sel.length === gerar.length;
+    todos.indeterminate = sel.length > 0 && sel.length < gerar.length;
     $("conjunto-resumo").textContent = resultado
-      ? `${gerar.length} setup(s) prontos` +
+      ? `${sel.length} de ${gerar.length} setup(s) marcados` +
         (resultado.setups.length > gerar.length ? `, ${resultado.setups.length - gerar.length} sem polia` : "") +
         (resultado.ignoradas.length ? `; sem acionamento: ${resultado.ignoradas.join(", ")}` : "")
       : "";
@@ -157,6 +180,8 @@ const Conjunto = (() => {
       tr.dataset.indice = ln.indice;
       if (!ln.tem_acionamento) tr.classList.add("sem-acionamento");
       if (ln.duplo) tr.classList.add("par-duplo");
+      if (s && s.setup && !marcado(s)) tr.classList.add("desmarcada");
+      celula(tr, s && s.setup ? caixaSelecao(ln, s) : "", "sel");
       celula(tr, String(ln.indice), "num");
       celula(tr, ln.modelo || "—");
       celula(tr, ln.passagem);
@@ -240,6 +265,7 @@ const Conjunto = (() => {
     erro("");
     resultado = null;
     ajustes = {};
+    desmarcados = new Set();
     $("conjunto-arquivo").textContent = `lendo ${arq.name}…`;
     try {
       const pdf = base64(await arq.arrayBuffer());
@@ -256,7 +282,8 @@ const Conjunto = (() => {
     if (leitura) await calcular();
   }
 
-  const prontos = () => (resultado ? resultado.setups.filter((s) => s.setup).map((s) => s.setup) : []);
+  const prontos = () =>
+    resultado ? resultado.setups.filter((s) => s.setup && marcado(s)).map((s) => s.setup) : [];
 
   function gerar() {
     const lista = prontos();
@@ -287,6 +314,11 @@ const Conjunto = (() => {
     for (const id of ["conjunto-correia", "conjunto-polia-maquina", "conjunto-rpm"]) {
       $(id).addEventListener("input", agendar);
     }
+    $("conjunto-todos").addEventListener("change", (ev) => {
+      desmarcados = new Set();
+      if (!ev.target.checked && resultado) for (const s of resultado.setups) desmarcados.add(chave(s));
+      render();
+    });
     $("btn-conjunto-gerar").addEventListener("click", gerar);
     $("btn-conjunto-salvar").addEventListener("click", salvarArquivo);
     $("conjunto").addEventListener("click", (ev) => {
