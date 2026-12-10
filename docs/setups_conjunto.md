@@ -116,8 +116,14 @@ Respostas do usuário às perguntas abaixo e um **PDF de exemplo** no repositór
 - Dependências: `pdfplumber` (também no `.exe`, testado no CI com o PDF sintético) e
   `reportlab` (só para gerar o PDF dos testes).
 
-### C2: Botão "importar conjunto"
-Tela do conjunto aberta pelo botão na aba Setups. O setup individual não muda.
+### C2: Botão "importar conjunto" — feita
+- Botão **"importar conjunto (PDF)…"** no painel da biblioteca (aba Setups) abre a tela por
+  cima; fecha com o botão, Esc ou clique fora. O setup individual não muda.
+- "escolher PDF…" envia o arquivo ao servidor (`POST /api/ler_pdf`, em base64, até 8 MB) e
+  mostra: observação, diagrama, cliente, data, motor (Hz / polos → rpm) e a tabela lida
+  (#, modelo, passagem, RPM exigida, kW, banco simples/duplo, observação: célula mesclada ou
+  sem acionamento). Linhas de banco duplo ficam marcadas na borda.
+- PDF que não é Tabela de Raiação ou corrompido: mensagem com o nome do arquivo, sem tabela.
 
 ### C3: Geração dos setups em lote
 Tabela revisável com uma linha por motor do PDF, correia comum aplicada a todas, troca
@@ -161,6 +167,10 @@ ilustrativo, sem afetar funções).
   A **primeira linha** do par recebe a correia `L + 1000` (banco 2, R2) e a segunda a
   correia `L` (banco 1, R1). Vira um setup com banco 2.
 - **Banco simples (MDDY, MDDP e demais):** uma linha = um setup.
+- **Par duplo com potências diferentes** (ex. T1 30 kW / T2 22 kW, RPM em comum): são
+  **2 motores distintos**, cada linha vira um setup próprio (carcaças podem ser diferentes).
+  Mesmo assim a **primeira linha do par** fica com a correia `L + 1000` (banco 2) e a segunda
+  com `L`. Só o par com kW mesclado (um motor) vira um setup único com banco 2.
 - **Carcaça:** `motores_potencia.csv` pela potência e polos; a chapa pelo número da carcaça.
   Sem chapa medida (132, 280) → setup criado com aviso "chapa a preencher", fora da
   altura única do conjunto.

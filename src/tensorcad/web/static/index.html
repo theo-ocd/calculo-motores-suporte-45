@@ -50,6 +50,9 @@
         <button type="button" id="btn-biblioteca-abrir" class="botao-mini">abrir biblioteca…</button>
         <input type="file" id="arquivo-biblioteca" accept=".json,application/json" hidden>
       </div>
+      <div class="botoes-casos">
+        <button type="button" id="btn-conjunto" class="botao-mini principal" title="Ler o PDF da Tabela de Raiação e montar os setups de todos os motores de uma vez">importar conjunto (PDF)…</button>
+      </div>
     </aside>
 
     <section class="painel form-setup" aria-label="Setup">
@@ -123,6 +126,32 @@
       <p class="dica">R<sub>min</sub> = distância entre eixos a 0 %; R<sub>max</sub> = a 3 % (correia alongada); 2 % só como referência. Fórmula da planilha de correias (Riemenberechnung).</p>
     </aside>
   </main>
+
+  <div id="conjunto" class="sobreposicao" role="dialog" aria-modal="true" aria-labelledby="conjunto-titulo" hidden>
+    <div class="sobreposicao-caixa">
+      <header class="sobreposicao-topo">
+        <h2 id="conjunto-titulo">Importar conjunto — Tabela de Raiação (PDF)</h2>
+        <button type="button" id="btn-conjunto-fechar" class="botao-mini" title="Fechar (Esc)">fechar ✕</button>
+      </header>
+      <div class="botoes-casos">
+        <button type="button" id="btn-conjunto-pdf" class="botao-mini principal">escolher PDF…</button>
+        <input type="file" id="arquivo-conjunto" accept=".pdf,application/pdf" hidden>
+        <span id="conjunto-arquivo" class="dica">nenhum arquivo lido</span>
+      </div>
+      <div id="conjunto-erro" class="conjunto-erro" role="alert" hidden></div>
+      <dl id="conjunto-cabecalho" class="resumo resumo-conjunto"></dl>
+      <ul id="conjunto-avisos" class="lista-avisos"></ul>
+      <div class="tabela-rolagem">
+        <table id="conjunto-linhas" class="tabela tabela-conjunto">
+          <thead>
+            <tr><th class="num">#</th><th>Modelo</th><th>Passagem</th><th class="num">RPM exigida</th><th class="num">Motor (kW)</th><th>Banco</th><th>Observação</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="dica">Lidos do PDF: modelo, passagem, RPM exigida da máquina e potência do motor; o resto da tabela é ignorado. MDDQ e MDDZ são banco duplo; MDDY e MDDP, banco simples. Valor numa célula que cobre duas linhas vale para as duas (marcado como "mesclado").</p>
+    </div>
+  </div>
 
   <main class="layout so-aba-layout">
     <aside class="painel painel-entradas" aria-label="Entradas">
@@ -338,6 +367,7 @@
 
   <script src="desenho.js"></script>
   <script src="setups.js"></script>
+  <script src="conjunto.js"></script>
   <script src="projeto.js"></script>
   <script src="app.js"></script>
 </body>
