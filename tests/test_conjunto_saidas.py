@@ -156,6 +156,38 @@ def test_exportar_conjunto(ctx) -> None:
     assert "fora do cálculo: C7 — chapa da carcaça 132 a preencher" in textos
 
 
+def test_exportar_conjunto_horizontal_com_folgas_em_mm(ctx) -> None:
+    linhas = [
+        {
+            **CONJ["setups"][1],
+            "g_0": 128.0,
+            "g_3": 51.0,
+            "folga_porca": 21.0,
+            "tensao_porca": "3 %",
+            "folga_x": 89.2,
+            "tensao_x": "3 %",
+            "folga": 0.35,
+        }
+    ]
+    conj = {**CONJ, "metodo": "horizontal", "setups": linhas}
+    b, _ = api.exportar(ctx, _projeto(conjunto=conj))
+    linhas_ws = list(load_workbook(io.BytesIO(b))[ABA_CONJUNTO].iter_rows(values_only=True))
+    cab = next(r for r in linhas_ws if r[0] == "caso")
+    val = next(r for r in linhas_ws if r[0] == "DUP-170-5000")
+    d = dict(zip(cab, val, strict=False))
+    assert d["g 0 % (mm)"] == 128.0 and d["g 3 % (mm)"] == 51.0
+    assert d["folga da porca (mm)"] == 21.0 and d["tensão que limita a porca"] == "3 %"
+    assert d["folga em x (mm)"] == 89.2 and d["folga relativa (1 = meio do curso)"] == 0.35
+    # 45°: sem colunas em mm do horizontal; folga já em mm
+    b, _ = api.exportar(ctx, _projeto(conjunto=CONJ))
+    cab45 = next(
+        r
+        for r in load_workbook(io.BytesIO(b))[ABA_CONJUNTO].iter_rows(values_only=True)
+        if r[0] == "caso"
+    )
+    assert "folga na altura única (mm)" in cab45 and "g 0 % (mm)" not in cab45
+
+
 def test_exportar_sem_conjunto_nao_cria_aba(ctx) -> None:
     b, _ = api.exportar(ctx, _projeto())
     assert ABA_CONJUNTO not in load_workbook(io.BytesIO(b)).sheetnames

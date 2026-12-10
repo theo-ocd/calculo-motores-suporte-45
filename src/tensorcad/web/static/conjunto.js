@@ -255,12 +255,52 @@ const Conjunto = (() => {
     msg.textContent = txt;
     msg.classList.add(altura.ok ? "ok" : "falha");
     tab.hidden = !altura.setups.length;
+    // cabeçalho por método: no horizontal, as folgas em mm (porca e curso no tubo)
+    const cab = tab.tHead.rows[0];
+    cab.replaceChildren();
+    const th = (t, num = true) => {
+      const el = document.createElement("th");
+      el.textContent = t;
+      if (num) el.className = "num";
+      cab.append(el);
+    };
+    th("Setup", false);
+    th("Banco", false);
+    th("Motor", false);
+    if (mm) {
+      th("Folga no conjunto");
+    } else {
+      th("g 0 % / 3 % (mm)");
+      th("folga da porca (mm)");
+      th("folga em x (mm)");
+      th("folga relativa");
+    }
+    th("Altura própria");
+    th(mm ? "Folga própria" : "folga relativa própria");
+    const dicaH = $("conjunto-altura-dica-h");
+    const ref = altura.setups.find((x) => x.detalhe_mm);
+    dicaH.hidden = mm;
+    dicaH.textContent = mm
+      ? ""
+      : "Folga da porca = min(g − g_min, g_max − g); folga em x = min(x, x_max − x); entre parênteses, a tensão que limita. " +
+        "Folga relativa (critério da altura, P19): 1 = meio do curso, 0 = no limite; em mm, relativa × " +
+        `${ref ? fmt(ref.detalhe_mm.meio_curso_g, 0) : "60"} mm no g e relativa × x_max/2 no x.`;
+    const comTensao = (v, t) => (v == null ? "—" : `${fmt(v, 1)} (${t})`);
     for (const x of altura.setups) {
       const tr = document.createElement("tr");
       if (x.limitante) tr.classList.add("limitante");
       celula(tr, x.nome);
       celula(tr, POSICAO[x.posicao] || x.posicao);
       celula(tr, x.motor_id || "—");
+      if (!mm) {
+        const d = x.detalhe_mm;
+        celula(tr, d ? d.g.map((g) => (g == null ? "—" : fmt(g, 1))).join(" / ") : "—", "num");
+        const tg = celula(tr, d ? comTensao(d.folga_porca, d.tensao_porca) : "—", "num");
+        if (d && d.folga_porca != null && d.folga_porca < 0) tg.classList.add("desvio-neg");
+        const tx = celula(tr, d ? comTensao(d.folga_x, d.tensao_x) : "—", "num");
+        if (d && d.folga_x != null && d.folga_x < 0) tx.classList.add("desvio-neg");
+        if (d) tx.title = `x 0 % / 3 %: ${d.x.map((v) => (v == null ? "—" : fmt(v, 1))).join(" / ")} mm; x_max ${fmt(d.x_max, 1)} mm`;
+      }
       const td = celula(tr, fol(x.folga), "num");
       if (x.folga == null || x.folga < 0) td.classList.add("desvio-neg");
       celula(tr, x.altura_propria == null ? "—" : `${fmt(x.altura_propria, 1)} mm`, "num");
@@ -366,6 +406,16 @@ const Conjunto = (() => {
         R2_max: duplo ? st.banco2.R2_max : null,
         folga: x.folga,
         limitante: x.limitante,
+        ...(x.detalhe_mm
+          ? {
+              g_0: x.detalhe_mm.g[0],
+              g_3: x.detalhe_mm.g[1],
+              folga_porca: x.detalhe_mm.folga_porca,
+              tensao_porca: x.detalhe_mm.tensao_porca,
+              folga_x: x.detalhe_mm.folga_x,
+              tensao_x: x.detalhe_mm.tensao_x,
+            }
+          : {}),
       });
     }
     if (!casos.length) return;

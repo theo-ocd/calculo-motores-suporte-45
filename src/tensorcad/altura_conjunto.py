@@ -21,7 +21,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
-from typing import Literal
+from typing import Any, Literal
 
 from tensorcad import banco_duplo as bd
 from tensorcad import projeto as pj
@@ -41,6 +41,8 @@ class ItemConjunto:
     dominio: tuple[float, float]  # alturas em que há solução geométrica
     altura_propria: float | None  # recomendada do setup sozinho (referência)
     folga_propria: float | None = None  # folga do setup sozinho na altura própria
+    # detalhes em mm na altura (só apresentação; não entra no critério)
+    detalhe: Callable[[float], dict[str, Any]] | None = None
 
 
 @dataclass(frozen=True)
@@ -51,6 +53,7 @@ class FolgaSetup:
     altura_propria: float | None
     folga_propria: float | None  # < 0: o setup não cabe nem sozinho
     limitante: bool
+    detalhe: dict[str, Any] | None = None  # mm na altura do conjunto (horizontal)
 
 
 @dataclass(frozen=True)
@@ -111,9 +114,40 @@ def item_horizontal(
     lo, hi = th.dominio_altura(par, e)
     f = lambda a: th._avaliacao(par, e, a)  # noqa: E731
     alt, val = th._maximo(f, lo, hi)
+    det = lambda a: detalhe_horizontal(par, e, a)  # noqa: E731
     if val == -math.inf:
-        return ItemConjunto(nome, posicao, f, (lo, hi), None)
-    return ItemConjunto(nome, posicao, f, (lo, hi), alt, val)
+        return ItemConjunto(nome, posicao, f, (lo, hi), None, None, det)
+    return ItemConjunto(nome, posicao, f, (lo, hi), alt, val, det)
+
+
+TENSOES = ("0 %", "3 %")
+
+
+def detalhe_horizontal(par: th.ParametrosTH, e: th.EntradaTH, altura: float) -> dict[str, Any]:
+    """Na altura dada, por tensão (0 % e 3 %): g e x em mm e as folgas em mm
+    (porca: min(g − g_min, g_max − g); curso no tubo: min(x, x_max − x)), com a tensão
+    que limita. Só apresentação: a altura continua escolhida pela folga relativa (P19)."""
+    pos = [th.posicao(par, e.motor, R, altura, b2) for R, b2 in th._tensoes(e)]
+
+    def menor(campo: str) -> tuple[float | None, str | None]:
+        vals = [(getattr(p, campo), t) for p, t in zip(pos, TENSOES, strict=True)]
+        vals = [(v, t) for v, t in vals if v is not None]
+        return min(vals) if vals else (None, None)
+
+    fg, tg = menor("folga_g")
+    fx, tx = menor("folga_x")
+    xm = th.x_max(par, e.motor)
+    return {
+        "g": [p.g for p in pos],
+        "x": [p.x for p in pos],
+        "folga_porca": fg,
+        "tensao_porca": tg,
+        "folga_x": fx,
+        "tensao_x": tx,
+        "x_max": xm,
+        "meio_curso_g": (par.g_max - par.g_min) / 2,
+        "meio_curso_x": xm / 2,
+    }
 
 
 # --------------------------------------------------------------------------- conjunto
@@ -132,7 +166,10 @@ def resolver(metodo: Metodo, itens: Sequence[ItemConjunto]) -> ResultadoAltura:
             v = None if altura is None else i.folga(altura)
             v = None if v is None or v == -math.inf else v
             lim = v is not None and menor is not None and abs(v - menor) < 1e-6
-            out.append(FolgaSetup(i.nome, i.posicao, v, i.altura_propria, i.folga_propria, lim))
+            det = None if altura is None or i.detalhe is None or v is None else i.detalhe(altura)
+            out.append(
+                FolgaSetup(i.nome, i.posicao, v, i.altura_propria, i.folga_propria, lim, det)
+            )
         return tuple(out)
 
     if lo >= hi:

@@ -1056,6 +1056,33 @@ COLUNAS_CONJUNTO = (
     ("folga na altura única", "folga"),
     ("limitante", "limitante"),
 )
+# Tubo horizontal: a folga em mm na altura única (só apresentação; a altura segue o
+# critério da folga relativa, P19). Entram antes da folga relativa.
+COLUNAS_CONJUNTO_MM_HORIZONTAL = (
+    ("g 0 % (mm)", "g_0"),
+    ("g 3 % (mm)", "g_3"),
+    ("folga da porca (mm)", "folga_porca"),
+    ("tensão que limita a porca", "tensao_porca"),
+    ("folga em x (mm)", "folga_x"),
+    ("tensão que limita x", "tensao_x"),
+)
+
+
+def colunas_conjunto(metodo: str | None) -> tuple[tuple[str, str], ...]:
+    """Colunas da tabela da aba CONJUNTO conforme o método da altura única."""
+    if metodo != "horizontal":
+        return tuple(
+            ("folga na altura única (mm)", c) if c == "folga" else (r, c)
+            for r, c in COLUNAS_CONJUNTO
+        )
+    out: list[tuple[str, str]] = []
+    for r, c in COLUNAS_CONJUNTO:
+        if c == "folga":
+            out.extend(COLUNAS_CONJUNTO_MM_HORIZONTAL)
+            out.append(("folga relativa (1 = meio do curso)", c))
+        else:
+            out.append((r, c))
+    return tuple(out)
 
 
 def escrever_aba_conjunto(ws: Worksheet, conjunto: dict[str, Any]) -> None:
@@ -1114,14 +1141,27 @@ def escrever_aba_conjunto(ws: Worksheet, conjunto: dict[str, Any]) -> None:
                 "; ".join(f"{a:.2f} a {b:.2f}" for a, b in faixas) if faixas else "nenhuma",
             ),
             ("mensagem", conjunto.get("mensagem")),
+            *(
+                []
+                if mm
+                else [
+                    (
+                        "folgas",
+                        "porca = min(g − g_min, g_max − g); x = min(x, x_max − x); "
+                        "relativa: 1 = meio do curso, 0 = no limite "
+                        "(em mm: relativa × 60 no g, relativa × x_max/2 no x)",
+                    )
+                ]
+            ),
         ],
     )
-    for j, (rot, _) in enumerate(COLUNAS_CONJUNTO, start=1):
+    colunas = colunas_conjunto(metodo)
+    for j, (rot, _) in enumerate(colunas, start=1):
         c = ws.cell(lin, j, rot)
         c.font = NEGRITO
         c.fill = CINZA
     for i, st in enumerate(conjunto.get("setups") or [], start=lin + 1):
-        for j, (_, chave) in enumerate(COLUNAS_CONJUNTO, start=1):
+        for j, (_, chave) in enumerate(colunas, start=1):
             v = st.get(chave)
             if chave == "passagens" and isinstance(v, list):
                 v = " + ".join(map(str, v))

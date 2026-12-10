@@ -1128,6 +1128,7 @@ def altura_conjunto(ctx: Contexto, corpo: Any) -> dict[str, Any]:
                 "altura_propria": s.altura_propria,
                 "folga_propria": s.folga_propria,
                 "limitante": s.limitante,
+                "detalhe_mm": s.detalhe,
             }
             for s in r.por_setup
         ],

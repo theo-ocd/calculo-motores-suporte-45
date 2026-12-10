@@ -3,6 +3,7 @@
 import base64
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -273,6 +274,30 @@ def test_altura_unica_no_navegador(ctx) -> None:
                 assert pg.inner_text("#conjunto-altura-msg").startswith(
                     "Altura única: altura do tubo ="
                 )
+                # horizontal: folgas em mm na altura única, além da folga relativa
+                cab = pg.locator("#conjunto-altura-tabela thead th").all_inner_texts()
+                for titulo in (
+                    "g 0 % / 3 % (mm)",
+                    "folga da porca (mm)",
+                    "folga em x (mm)",
+                    "folga relativa",
+                ):
+                    assert titulo in cab
+                assert "Folga no conjunto" not in cab
+                celulas = linhas.first.locator("td").all_inner_texts()
+                assert re.fullmatch(r"\d+,\d / \d+,\d", celulas[cab.index("g 0 % / 3 % (mm)")])
+                assert re.fullmatch(
+                    r"-?\d+,\d \((0|3) %\)", celulas[cab.index("folga da porca (mm)")]
+                )
+                assert pg.locator("#conjunto-altura-dica-h").is_visible()
+                assert "relativa × 60 mm" in pg.inner_text("#conjunto-altura-dica-h")
+                # de volta ao 45°: colunas antigas, sem a dica do horizontal
+                pg.check("input[name='conjunto-metodo'][value='45']")
+                pg.click("#btn-conjunto-altura")
+                pg.wait_for_selector("#conjunto-altura-tabela:not([hidden])", timeout=30_000)
+                cab = pg.locator("#conjunto-altura-tabela thead th").all_inner_texts()
+                assert "Folga no conjunto" in cab and "folga da porca (mm)" not in cab
+                assert pg.locator("#conjunto-altura-dica-h").is_hidden()
                 assert erros == []
             finally:
                 nav.close()

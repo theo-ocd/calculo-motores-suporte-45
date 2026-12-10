@@ -172,3 +172,17 @@ PDF. Decisões de implementação, para conferência:
 - Correção na exportação: banco duplo só nos casos com R2 (era em todos com o switch
   ligado, o que recusava projetos mistos).
 - Nenhum caso pode se chamar CONJUNTO num projeto que veio de um conjunto (nome da aba).
+
+### Correção pós-teste — folga em mm na altura única (tubo horizontal)
+
+Pedido do usuário: ver em mm quanto sobra de rosca/curso na altura única. **Só
+apresentação; o critério da altura não mudou** (continua a folga relativa, P19).
+
+- Tabela da altura (só horizontal): "g 0 % / 3 % (mm)", "folga da porca (mm)" =
+  min(g − g_min, g_max − g) e "folga em x (mm)" = min(x, x_max − x), a menor entre 0 % e
+  3 %, com a tensão que limita entre parênteses (ex.: "21,0 (3 %)"); a coluna de critério
+  passou a "folga relativa" (1 = meio do curso, 0 = no limite; em mm, relativa × 60 no g e
+  relativa × x_max/2 no x). 45° sem mudança.
+- Mesmas colunas na aba CONJUNTO do .xlsx (g 0 %, g 3 %, folga da porca e tensão, folga em
+  x e tensão) antes da folga relativa; no 45° a coluna da folga passa a dizer "(mm)".
+- Os valores em mm são os da altura única exata (não arredondada a 0,1 mm).

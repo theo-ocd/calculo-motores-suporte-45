@@ -174,6 +174,11 @@ Respostas do usuário às perguntas abaixo e um **PDF de exemplo** no repositór
 - Exemplo (PDF sintético, L 5000): 45° → melhor H = 1.616,4, o par C1A+C2A não cabe nem
   sozinho (−12,75 mm, curso entre os arcos); sem ele, altura única com folga > 0.
   Horizontal (tubo 1500) → altura 1.574,9, faixa 1.511,4 a 1.597,5.
+- Correção pós-teste (só apresentação): no horizontal a tabela mostra também, na altura
+  única, g a 0 % / 3 % (mm), a **folga da porca** min(g − g_min, g_max − g) e a **folga em
+  x** min(x, x_max − x) em mm, com a tensão que limita (ex.: C1A+C2A: g 128,0 / 51,0, porca
+  21,0 (3 %), x 89,2 (3 %)); a folga relativa (critério) fica ao lado, com dica de
+  conversão (× 60 mm no g, × x_max/2 no x). As mesmas colunas vão para a aba CONJUNTO.
 
 ### C5: Saídas — feita
 Respostas do usuário: **projeto novo**, caso **"banco 2 (O2)"**, aba **CONJUNTO** no
