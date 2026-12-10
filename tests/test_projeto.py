@@ -32,7 +32,7 @@ def entrada(R_max: float = 2161, cota: float | None = 1646, motor=M180, R_min: f
 
 def test_padroes_carregados() -> None:
     assert CH.chapa_id == "CH-180" and CH.comprimento == 635
-    assert PAD.chapa_para("180L") is CH and PAD.chapa_para("160M") is None
+    assert PAD.chapa_para("180L") is CH and PAD.chapa_para("132M") is None
     rs = PAD.ranhuras_de("CH-180", "180M")
     # desenho da chapa: 110 | 155 | 124 | 155 | 91 a partir da ponta baixa (u = −d)
     assert (rs[2].u_ini, rs[2].u_fim) == (-265, -110)

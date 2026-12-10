@@ -52,7 +52,7 @@ Vista de topo do eixo: cota A do motor fica ao longo da guia.
   furos em u = s ± A/2
   folga_neg = (s − A/2 − K/2) − u_ini(ranhura 1)
   folga_pos = u_fim(ranhura 2) − (s + A/2 + K/2)
-  largura da ranhura < K → INCOMPATIVEL ; folga < 0 → FORA_RANHURA
+  folga < 0 → FORA_RANHURA   (a largura da ranhura não entra — P20)
   carcaça fora de chapas.carcacas_compat → INCOMPATIVEL
 ```
 

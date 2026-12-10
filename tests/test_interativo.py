@@ -78,7 +78,7 @@ def test_interativo_cria_projeto(tmp_path: Path, monkeypatch, sem_abrir) -> None
             "1646",  # cota informada
             "s",  # outro caso
             "ALT",
-            "",  # carcaça padrão
+            "180L",  # a padrão (primeira da lista) passou a ser 160L
             "abc",  # inválido → pergunta de novo
             "2086",
             "2110,0",  # vírgula decimal
@@ -90,7 +90,7 @@ def test_interativo_cria_projeto(tmp_path: Path, monkeypatch, sem_abrir) -> None
     r = runner.invoke(app, ["interativo"], input=respostas + "\n")
     saida = ANSI.sub("", r.output)
     assert r.exit_code == 0, saida
-    assert "Carcaças com chapa padrão: 180L, 180M" in saida
+    assert "Carcaças com chapa padrão: 160L, 160M, 180L, 180M, 200L, 225M, 225S, 250M" in saida
     assert "Caso REF: OK" in saida and "Caso ALT: OK" in saida
     assert "número inválido" in saida
     wb = load_workbook(tmp_path / "obra.xlsx")

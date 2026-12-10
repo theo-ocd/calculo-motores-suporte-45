@@ -30,10 +30,10 @@ def test_dimensoes_padrao_e_campos(ctx) -> None:
     assert (d["dist_entre_ranhuras"], d["dist_ranhura_topo"], d["largura_ranhura"]) == (
         124,
         91,
-        None,
+        16,
     )
     c200 = next(c for c in api.carcacas(ctx) if c["carcaca"] == "200")
-    assert c200["dimensoes_chapa"] is None
+    assert c200["dimensoes_chapa"]["comprimento_chapa"] == 681
     meta = api.campos(ctx)
     assert [m["campo"] for m in meta["motor"]] == ["H", "A", "K"]
     nomes = {m["campo"] for m in meta["chapa"]}
@@ -61,9 +61,9 @@ def test_ajuste_muda_resultado(ctx) -> None:
     r = api.calcular(ctx, {**BASE, "ajustes": {"motor": {"A": "289"}}})
     assert r["em_informada"][0]["folga_neg"] == pytest.approx(16.30 - 5, abs=0.01)
     assert r["motor"]["A"] == 289
-    # largura informada menor que K → INCOMPATIVEL
+    # largura da ranhura é só informativa (P20): não muda o status
     r = api.calcular(ctx, {**BASE, "ajustes": {"chapa": {"largura_ranhura": 12}}})
-    assert r["status"] == "INCOMPATIVEL"
+    assert r["status"] == "OK"
     # h depende da altura de eixo e do apoio
     r = api.calcular(ctx, {**BASE, "ajustes": {"chapa": {"e_apoio": 10}, "motor": {"H": 170}}})
     assert r["h"] == 180
