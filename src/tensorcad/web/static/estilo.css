@@ -395,3 +395,12 @@ input[readonly] { opacity: .75; cursor: not-allowed; border-style: dashed; }
 .sobreposicao-caixa { width: min(1480px, 100%); }
 .tabela-conjunto td { white-space: nowrap; }
 .tabela-conjunto td:last-child { white-space: normal; min-width: 220px; }
+
+/* botão de importar o PDF do conjunto: destacado dos botões da biblioteca */
+.botao-importar {
+  display: block; width: 100%; margin: 12px 0 4px; padding: 10px 12px;
+  background: var(--banco2); color: #071012; border: 0; border-radius: var(--raio);
+  font: 600 14px var(--fonte); cursor: pointer; text-align: center;
+}
+.botao-importar:hover { filter: brightness(1.12); }
+.botao-importar:focus-visible { outline: 2px solid var(--txt); outline-offset: 2px; }

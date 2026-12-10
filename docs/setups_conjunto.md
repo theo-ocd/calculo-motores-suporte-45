@@ -154,6 +154,8 @@ Para os setups escolhidos e o método (45° ou horizontal), calcular a interseç
 admissíveis de cada um e sugerir a altura que **maximiza a menor folga entre todos**
 (mesmo critério usado hoje por caso). Se a interseção for vazia, mostrar quais setups
 impedem e por quanto.
+- Motor sozinho no banco 2 (par com dois motores): posicionado em relação a **O2**.
+- Carcaça "S/M" do catálogo: usa a **maior** (250S/M → 250M; 225S/M → 225M).
 
 ### C5: Saídas
 Cada setup do conjunto vira um caso salvo individualmente, com todas as medidas, numa

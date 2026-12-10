@@ -133,11 +133,13 @@ conferência:
   lista (resposta 4 da rodada 1: entrada manual para máquina fora do padrão). A polia do
   motor continua presa às 14 da lista.
 - **Par com dois motores:** o motor da primeira linha guarda o R calculado com `L + 1000`
-  como R_min/R_max e é marcado `posicao = banco2`. **Pendente para a C4:** como posicionar
-  esse motor sozinho em relação a O2 (o layout hoje mede a partir de O1).
+  como R_min/R_max e é marcado `posicao = banco2`. **Resposta (C4):** esse motor é
+  posicionado em relação a **O2** (só o arco do banco 2 vale para ele).
 - **Par com RPM diferentes** (não deveria acontecer): usa a maior e avisa.
 - **Par em que só uma linha tem acionamento:** vira setup único na posição da linha (1ª =
   banco 2 com `L + 1000`), com aviso.
 - **Polia trocada abaixo do limite de 2 %:** aceita, com aviso (a troca é do usuário).
-- **Pendente para a C4:** a carcaça do catálogo vem como "250S/M"/"225S/M"; para o layout
-  é preciso escolher o motor da base (ex. 250M; 225S ou 225M).
+- Carcaça "S/M" do catálogo ("250S/M", "225S/M"). **Resposta (C4):** o layout usa o
+  **maior** (250M, 225M).
+- Botão "importar conjunto (PDF)…" ficou maior e em outra cor (azul do banco 2), separado
+  dos botões da biblioteca (pedido após o teste da v0.6.51).
