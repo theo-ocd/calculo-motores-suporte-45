@@ -30,10 +30,10 @@ def test_dimensoes_padrao_e_campos(ctx) -> None:
     assert (d["dist_entre_ranhuras"], d["dist_ranhura_topo"], d["largura_ranhura"]) == (
         124,
         91,
-        None,
+        16,
     )
     c200 = next(c for c in api.carcacas(ctx) if c["carcaca"] == "200")
-    assert c200["dimensoes_chapa"] is None
+    assert c200["dimensoes_chapa"]["comprimento_chapa"] == 681
     meta = api.campos(ctx)
     assert [m["campo"] for m in meta["motor"]] == ["H", "A", "K"]
     nomes = {m["campo"] for m in meta["chapa"]}

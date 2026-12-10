@@ -51,11 +51,23 @@ def test_api_carcacas_status(contexto) -> None:
     assert list(lista) == ["160", "180", "200", "225", "250"]
     c180 = lista["180"]
     assert c180["status"] == api.OK and c180["calculavel"] and c180["chapa"] == "CH-180"
-    assert c180["detalhe"] == "medidas completas (largura da ranhura não informada)"
+    assert c180["detalhe"] == "medidas completas"
     assert [m["carcaca"] for m in c180["motores"]] == ["180L", "180M"]
     for n in ("160", "200", "225", "250"):
-        assert lista[n]["status"] == api.ERRO and not lista[n]["calculavel"]
-        assert "a preencher" in lista[n]["detalhe"]
+        assert lista[n]["status"] == api.OK and lista[n]["calculavel"]
+        assert lista[n]["chapa"] == f"CH-{n}"
+
+
+def test_api_carcacas_chapa_pendente(dados_200_pendente: Path) -> None:
+    ctx = api.Contexto(
+        carregar_diretorio(dados_200_pendente),
+        carregar_padroes(dados_200_pendente / "padrao", estrito=False),
+        dados_200_pendente,
+        dados_200_pendente / "padrao",
+    )
+    c200 = next(c for c in api.carcacas(ctx) if c["carcaca"] == "200")
+    assert c200["status"] == api.ERRO and not c200["calculavel"]
+    assert "a preencher" in c200["detalhe"]
 
 
 def test_status_completa_e_sem_chapa(tmp_path: Path) -> None:

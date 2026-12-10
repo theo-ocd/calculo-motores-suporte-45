@@ -51,14 +51,27 @@ A tolerância é de 0,5 mm. Se a soma não fechar, o programa indica erro na lin
 Se só um entre `comprimento_ranhura` e `dist_entre_ranhuras` for informado, o outro é
 deduzido pela soma.
 
-Linhas com todas as medidas vazias, como as de 160, 200, 225 e 250 hoje, são modelos a
-preencher. O programa as ignora e mostra um aviso.
+Linhas com todas as medidas vazias são modelos a preencher. O programa as ignora e mostra
+um aviso.
 
-## CH-180 (atual)
+## Chapas medidas (160 a 250)
 
-Medidas do desenho da chapa: a partir da ponta baixa L, 110 | ranhura 155 | 124 | ranhura
-155 | 91, total 635. dx 358,44 e dy 45 foram validados pelas folgas 16 (topo, 0 %) e 41
-(base, 3 %) do desenho em H = 1646. A largura da ranhura ainda está pendente.
+Todas as carcaças do catálogo têm chapa. Cadeia a partir da ponta baixa L:
+
+| carcaça | cadeia (L → ranhura 2 → vão → ranhura 1 → topo) | total | dx / dy L → tubo | largura ranhura |
+|---|---|---|---|---|
+| 160 | 95 \| 160 \| 95 \| 160 \| 115 | 625 | 351 / 52 | 14 |
+| 180 | 110 \| 155 \| 124 \| 155 \| 91 | 635 | 358,44 / 45 | 16 |
+| 200 | 106 \| 176 \| 142 \| 176 \| 81 | 681 | 372,60 / 30,50 | 18 |
+| 225 | 139 \| 175 \| 181 \| 175 \| 86 | 756 | 330 / 30 | 20 |
+| 250 | 98 \| 180 \| 226 \| 180 \| 83 | 767 | 372,56 / −11,93 | 22 |
+
+Fonte: planilha `medidas_chapas_45` preenchida pelo usuário; a CH-180 vem do desenho
+(dx 358,44 e dy 45 validados pelas folgas 16 e 41 em H = 1646). Na 250 a ponta baixa L fica
+11,93 abaixo do centro do tubo (dy negativo).
+
+Com a regra atual (largura da ranhura ≥ furo K do pé do motor), 160 (14 < 15), 200 (18 < 19)
+e 250 (22 < 24) saem INCOMPATIVEL. A regra está em revisão (pendência P20).
 
 ## tubo_horizontal.csv (layout tubo horizontal, T0)
 
