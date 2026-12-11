@@ -252,11 +252,16 @@ function lerCampos() {
     ajustes: estado.ajustes,
     centro: Projeto.centro(),
     banco_duplo: {
-      // ligado sem nenhum R2 preenchido: calcula só o banco 1 (e pede os raios)
-      ativo: $("banco-duplo").checked && Boolean($("R2_min").value.trim() || $("R2_max").value.trim()),
+      // ligado sem nenhum R2 preenchido: calcula só o banco 1 (e pede os raios);
+      // com 2 motores, cada caso é um motor só (o outro vai em `par`)
+      ativo:
+        $("banco-duplo").checked &&
+        !Projeto.temPar() &&
+        Boolean($("R2_min").value.trim() || $("R2_max").value.trim()),
       R2_min: $("R2_min").value.trim(),
       R2_max: $("R2_max").value.trim(),
     },
+    par: Projeto.dadosPar(),
   };
 }
 
@@ -265,6 +270,23 @@ function lerCampos() {
 function mostrarBancoDuplo() {
   const ativo = $("banco-duplo").checked;
   for (const el of document.querySelectorAll(".so-banco2")) el.hidden = !ativo;
+  Projeto.mostrarPar(); // 2 motores: sem R2 no caso, com o aviso do par
+}
+
+// H comum do par (banco duplo com 2 motores)
+function mostrarAlturaPar(resumo, r, nomeH) {
+  const ap = r.altura_par;
+  if (ap) {
+    const folgas = Object.entries(ap.folgas)
+      .map(([n, f]) => `${n}: ${f === null ? "sem solução" : fmt(f)}`)
+      .join(" · ");
+    linhaResumo(resumo, `${nomeH} comum dos 2 motores (com ${ap.caso_par})`, fmt(ap.altura), true);
+    linhaResumo(resumo, ap.informada ? "Folgas na H informada" : "Folgas na H comum", folgas);
+    if (!ap.ok) linhaResumo(resumo, "Par", ap.mensagem);
+  } else if (Projeto.temPar()) {
+    const o = Projeto.parceiro();
+    linhaResumo(resumo, "2 motores", `preencha R_min e R_max de ${o ? o.caso_id : "o outro motor"} para a H comum`);
+  }
 }
 
 function mostrarBanco2(b) {
@@ -275,8 +297,11 @@ function mostrarBanco2(b) {
       ? "motor entre os arcos R1 e R2 nas duas tensões"
       : b.avisos.join("\n")
     : $("banco-duplo").checked
-      ? "preencha R2min e R2max"
+      ? Projeto.temPar()
+        ? "2 motores: cada motor é um caso; a H comum está no resumo"
+        : "preencha R2min e R2max"
       : "";
+  $("banco2").hidden = !b;
   if (!b) return;
   for (const q of b.posicoes) {
     const tr = document.createElement("tr");
@@ -338,7 +363,7 @@ async function calcular() {
     estado.ultimaCarcaca = campos.carcaca;
     Desenho.desenhar(r.desenho, { reajustar: trocou });
     $("info-desenho").textContent = r.desenho
-      ? `desenho em H = ${fmt(r.desenho.H)} (${r.cota_informada !== null ? "informada" : "recomendada"})`
+      ? `desenho em H = ${fmt(r.desenho.H)} (${r.altura_par && !r.altura_par.informada ? "comum dos 2 motores" : r.cota_informada !== null ? "informada" : "recomendada"})`
       : "";
   } catch (e) {
     if (e.name === "AbortError") return;
@@ -373,6 +398,7 @@ function camposHorizontal() {
     R_max: c.R_max,
     banco_duplo: c.banco_duplo,
     centro: c.centro,
+    par: c.par,
     altura_tubo: $("altura-tubo").value.trim() || null,
     comprimento_tubo: $("comprimento-tubo").value.trim(),
     invertido: $("motor-invertido").checked,
@@ -459,7 +485,7 @@ async function calcularHorizontal() {
     estado.ultimaCarcaca = chave;
     Desenho.desenhar(r.desenho, { reajustar: trocou });
     $("info-desenho").textContent = r.desenho
-      ? `desenho com altura do tubo = ${fmt(r.desenho.altura)} (${r.altura_informada !== null ? "informada" : "recomendada"})`
+      ? `desenho com altura do tubo = ${fmt(r.desenho.altura)} (${r.altura_par && !r.altura_par.informada ? "comum dos 2 motores" : r.altura_informada !== null ? "informada" : "recomendada"})`
       : "";
   } catch (e) {
     if (e.name === "AbortError") return;
@@ -490,6 +516,7 @@ function mostrarResultadoHorizontal(r) {
     const m = Math.min(...r.em_informada.map((p) => p.margem ?? -Infinity));
     linhaResumo(resumo, `Folga mínima com altura ${fmt(r.altura_informada)}`, fmt(m));
   }
+  mostrarAlturaPar(resumo, r, "Altura do tubo");
   const tbody = $("posicoes-th").querySelector("tbody");
   tbody.replaceChildren();
   for (const [rotulo, par] of [["rec", r.em_recomendada], ["inf", r.em_informada]]) {
@@ -571,6 +598,7 @@ function mostrarResultado(r) {
     const m = Math.min(...r.em_informada.map((p) => (p.margem ?? -Infinity)));
     linhaResumo(resumo, `Folga mínima em H = ${fmt(r.cota_informada)}`, fmt(m));
   }
+  mostrarAlturaPar(resumo, r, "H");
 
   const tbody = $("posicoes").querySelector("tbody");
   tbody.replaceChildren();
@@ -644,6 +672,10 @@ async function iniciar() {
     mostrarBancoDuplo();
     agendarCalculo();
   });
+  for (const r of document.querySelectorAll("input[name='banco-modo']")) {
+    r.addEventListener("change", () => (r.value === "2" ? Projeto.doisMotores() : Projeto.umMotor()));
+  }
+  $("btn-ir-par").addEventListener("click", () => Projeto.irParaPar());
   $("carcaca").addEventListener("change", aoTrocarCarcaca);
   $("motor_id").addEventListener("change", aoTrocarMotor);
   $("btn-restaurar-tudo").addEventListener("click", (ev) => {

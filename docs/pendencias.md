@@ -238,3 +238,23 @@ Detalhes em `docs/setups_conjunto.md` (C7). Suposições e limites:
 - Leitura de ~3 s no PDF real (contra < 1 s com texto).
 - numpy e Pillow passaram a ser dependências declaradas (já vinham com pandas e
   pdfplumber). fontTools só no `dev` (gerar as referências e o PDF de teste).
+
+### Correções pedidas após o teste da v0.6.57 (v0.8)
+
+- **Hz/polos ausentes no PDF:** 6 polos e 60 Hz (1.200 rpm), com aviso. Seletor 60/50 Hz
+  na tela do conjunto; a lista de rpm das linhas segue a frequência (50 Hz: 750, 1.000,
+  1.500 e 3.000 rpm, rotação síncrona = a de 60 Hz × 5/6). O formulário de setups aceita
+  as duas listas.
+- **Carcaça nunca vazia** (catálogo WEG W22): potência fora do catálogo usa a carcaça da
+  próxima potência acima (aviso); polos sem tabela usam a de 6 polos (aviso; o catálogo
+  carregado só tem VI polos). Só fica vazia acima da maior potência (440 kW). A carcaça é
+  trocável por linha. Suposição: "carga modificada individualmente em cada linha" = a
+  **carcaça** da linha (confirmar).
+- **Aba Layout:** "Setups (biblioteca)" e "Carcaças" recolhem com um clique, como
+  "Dimensões". Não guarda o estado entre aberturas (como Dimensões).
+- **Banco duplo com 2 motores:** ver `docs/banco_duplo.md`. Suposições: o caso atual vira
+  o banco 1 e o novo caso o banco 2 (nome `<nome>-B2`, mesma carcaça de início); a H comum
+  sem H informada é a de maior folga mínima dos dois; a planilha grava essa H como
+  informada.
+- **Versões:** a partir desta, 0.8.<número do PR> (pedido do usuário).
+

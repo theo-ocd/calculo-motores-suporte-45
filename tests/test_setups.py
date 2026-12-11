@@ -31,9 +31,15 @@ def ctx() -> api.Contexto:
 
 def test_listas_da_tabela(ctx) -> None:
     t = api.transmissao(ctx)
-    assert t == carregar_transmissao(DADOS / "padrao")
+    assert t == {**carregar_transmissao(DADOS / "padrao"), "rpm_motor_50": [750, 1000, 1500, 3000]}
     assert t["polia_maquina"] == [355] and len(t["polia_motor"]) == 14
     assert t["rpm_motor"] == [900, 1200, 1800, 3600]  # WEG 60 Hz síncrono
+
+
+def test_setup_aceita_rpm_de_50_hz(ctx) -> None:
+    assert api.setup(ctx, {**SETUP, "rpm_motor": 1000})["rpm_motor"] == 1000
+    with pytest.raises(api.ErroEntrada):
+        api.setup(ctx, {**SETUP, "rpm_motor": 1100})
 
 
 def test_setup_calcula(ctx) -> None:
