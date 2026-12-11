@@ -61,6 +61,8 @@ jobs:
           Rodar @("lote","--saida","out","--passo","50") | Out-Null
           $r = Rodar @("ler-pdf", (Join-Path $env:GITHUB_WORKSPACE "tests\dados\raiacao_sintetica.pdf"))
           if ($r -notmatch "10 linha\(s\) lida\(s\)") { throw "ler-pdf deveria ler 10 linhas" }
+          $r = Rodar @("ler-pdf", (Join-Path $env:GITHUB_WORKSPACE "tests\dados\raiacao_sintetica_curvas.pdf"))
+          if ($r -notmatch "10 linha\(s\) lida\(s\)") { throw "ler-pdf (letras em curvas) deveria ler 10 linhas" }
           "p2`nP`nX`n180M`n2086`n2110`n`nn`nn`n" | & $exe interativo | Out-Host
           # interface web: sobe o servidor sem navegador e consulta a API e a página
           $srv = Start-Process -FilePath $exe -ArgumentList "web","--sem-navegador","--porta","8799" -PassThru -NoNewWindow

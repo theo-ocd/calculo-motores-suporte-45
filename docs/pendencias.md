@@ -221,5 +221,20 @@ linha da tabela; o formulário fica só com a correia comum.
 - Botões da biblioteca quebram linha em vez de cortar. "limpar biblioteca" em vermelho,
   como "limpar memória".
 - Resultado do setup compacto: rótulo e valor na mesma linha.
-- O botão **tutorial** está no PR #45 (T8), ainda não mergeado. Por isso não aparece na
-  v0.6.55.
+- O botão **tutorial** estava no PR #45 (T8), que ainda não tinha sido mergeado. Por isso não
+  aparecia na v0.6.55. Mergeado junto com estes ajustes.
+
+### PDF com as letras em curvas (C7, pedido após o teste da v0.6.55)
+
+Detalhes em `docs/setups_conjunto.md` (C7). Suposições e limites:
+
+- **Fonte:** as referências são da Liberation Sans (métricas iguais às da Arial, formas
+  quase iguais), mais o "1" e o "Q" da Arial tirados do PDF real. Outra fonte (ex. Calibri)
+  pode ler letras erradas. Nesse caso o valor fica "?" ou errado; a tela de revisão do
+  conjunto continua sendo o lugar de conferir.
+- **Uma página**, como o leitor com texto. Letras de 3 a 15 pt.
+- **Comentário colado sobre a tabela** (ex. "37" sobre o kW de T5): só aviso, vale o valor
+  impresso. **A confirmar com o usuário:** o comentário deve substituir o valor impresso?
+- Leitura de ~3 s no PDF real (contra < 1 s com texto).
+- numpy e Pillow passaram a ser dependências declaradas (já vinham com pandas e
+  pdfplumber). fontTools só no `dev` (gerar as referências e o PDF de teste).
