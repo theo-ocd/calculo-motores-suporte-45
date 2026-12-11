@@ -813,6 +813,15 @@ def test_setups_no_navegador(url: str, tmp_path: Path) -> None:
             # o caso ativo (formulário) fica acima da lista de setups
             y_caso = pg.locator("#caso_id").bounding_box()["y"]
             assert y_caso < pg.locator("#lista-setups-layout").bounding_box()["y"]
+            # setups e carcaças recolhem com um clique (como "Dimensões")
+            for painel, lista in (
+                ("#painel-setups-layout", "#lista-setups-layout"),
+                ("#painel-carcacas", "#lista-carcacas"),
+            ):
+                pg.click(f"{painel} summary")
+                assert not pg.is_visible(lista)
+                pg.click(f"{painel} summary")
+                assert pg.is_visible(lista)
             pg.click("#btn-limpar")
             pg.click("#lista-setups-layout li[data-setup] button >> nth=0")
             assert pg.input_value("#caso_id") == "MDDL"

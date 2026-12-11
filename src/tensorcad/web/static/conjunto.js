@@ -9,9 +9,9 @@
 const Conjunto = (() => {
   let leitura = null; // último resultado de /api/ler_pdf
   let resultado = null; // último resultado de /api/conjunto
-  let ajustes = {}; // {indice: {correia, polia_motor, polia_maquina, rpm_motor}}
+  let ajustes = {}; // {indice: {correia, polia_motor, polia_maquina, rpm_motor, carcaca}}
   let polias = [];
-  let rpms = []; // rpm do motor (WEG 60 Hz)
+  let rpms = []; // rpm do motor (WEG 60 Hz); 50 Hz vem de resultado.parametros
   let desmarcados = new Set();
   let altura = null; // último resultado de /api/altura_conjunto // setups fora da gravação, pela 1ª linha (indices[0])
   let timer = null;
@@ -136,11 +136,13 @@ const Conjunto = (() => {
     sel.dataset.campo = "rpm_motor";
     sel.setAttribute("aria-label", `rpm do motor, ${ln.passagem}`);
     const pdf = leitura && leitura.cabecalho.rpm_sincrona;
+    const par = resultado && resultado.parametros;
+    const padrao = par && par.rpm_motor;
     const auto = document.createElement("option");
     auto.value = "";
-    auto.textContent = pdf ? `PDF (${fmt(pdf, 0)})` : "escolha";
+    auto.textContent = padrao ? `${pdf && pdf === padrao ? "PDF" : "padrão"} (${fmt(padrao, 0)})` : "escolha";
     sel.append(auto);
-    for (const r of rpms) {
+    for (const r of (par && par.rpms_motor) || rpms) {
       const op = document.createElement("option");
       op.value = String(r);
       op.textContent = fmt(r, 0);
@@ -149,6 +151,27 @@ const Conjunto = (() => {
     const escolhido = doSetup(ln, s, "rpm_motor");
     sel.value = escolhido ? String(escolhido) : "";
     sel.addEventListener("change", () => ajustar(ln, s, "rpm_motor", sel.value ? Number(sel.value) : null));
+    return sel;
+  }
+
+  function seletorCarcaca(ln, s) {
+    const sel = document.createElement("select");
+    sel.dataset.indice = ln.indice;
+    sel.dataset.campo = "carcaca";
+    sel.setAttribute("aria-label", `carcaça, ${ln.passagem}`);
+    const auto = document.createElement("option");
+    auto.value = "";
+    auto.textContent = s.carcaca_automatica && s.carcaca ? `auto (${s.carcaca})` : "auto";
+    sel.append(auto);
+    for (const c of (resultado && resultado.parametros.carcacas) || []) {
+      const op = document.createElement("option");
+      op.value = c;
+      op.textContent = c;
+      sel.append(op);
+    }
+    const escolhida = doSetup(ln, s, "carcaca");
+    sel.value = escolhida || "";
+    sel.addEventListener("change", () => ajustar(ln, s, "carcaca", sel.value || null));
     return sel;
   }
 
@@ -216,10 +239,15 @@ const Conjunto = (() => {
     const c = leitura.cabecalho;
     $("conjunto-arquivo").textContent = `${leitura.nome_arquivo || "PDF"} — ${leitura.linhas.length} linha(s)`;
     for (const [k, r] of ROTULOS) if (c[k]) item(dl, r, c[k]);
+    const par = resultado && resultado.parametros;
     item(
       dl,
       "Motor",
-      c.rpm_sincrona ? `${c.frequencia_hz} Hz / ${c.polos} polos → ${fmt(c.rpm_sincrona, 0)} rpm` : "Hz / polos não lidos",
+      c.rpm_sincrona
+        ? `${c.frequencia_hz} Hz / ${c.polos} polos → ${fmt(c.rpm_sincrona, 0)} rpm`
+        : par
+          ? `Hz / polos não lidos: padrão ${par.polos} polos / ${fmt(par.frequencia_hz, 0)} Hz → ${fmt(par.rpm_motor, 0)} rpm`
+          : "Hz / polos não lidos",
     );
     for (const a of [...leitura.avisos, ...(resultado ? resultado.avisos : [])]) {
       const li = document.createElement("li");
@@ -242,7 +270,7 @@ const Conjunto = (() => {
       celula(tr, s ? POSICAO[s.posicao] : ln.duplo ? "duplo" : "simples");
       const st = s && s.setup ? `${s.setup.nome}${s.setup.sufixo}` : s ? s.nome : "—";
       celula(tr, st);
-      celula(tr, s && s.carcaca ? s.carcaca : "—");
+      celula(tr, s ? seletorCarcaca(ln, s) : "—");
       celula(tr, s ? campoPoliaMaquina(ln, s) : "—");
       celula(tr, s ? seletorRpm(ln, s) : "—");
       celula(tr, s ? seletorPolia(ln, s) : "—");
@@ -517,6 +545,7 @@ const Conjunto = (() => {
       linhas: leitura.linhas,
       cabecalho: leitura.cabecalho,
       correia: $("conjunto-correia").value.trim(),
+      frequencia_hz: Number($("conjunto-frequencia").value),
       ajustes,
     };
     if (!corpo.correia) {
@@ -561,6 +590,7 @@ const Conjunto = (() => {
       leitura = null;
       erro(e.campos && e.campos.pdf ? `${arq.name}: ${e.campos.pdf}` : `${arq.name}: ${e.message}`);
     }
+    if (leitura) $("conjunto-frequencia").value = leitura.cabecalho.frequencia_hz === 50 ? "50" : "60";
     render();
     if (leitura) await calcular();
   }
@@ -595,6 +625,11 @@ const Conjunto = (() => {
       if (arq) lerArquivo(arq);
     });
     $("conjunto-correia").addEventListener("input", agendar);
+    $("conjunto-frequencia").addEventListener("change", () => {
+      // rpm escolhidos são da outra frequência: voltam ao padrão
+      for (const a of Object.values(ajustes)) a.rpm_motor = null;
+      agendar();
+    });
     $("conjunto-todos").addEventListener("change", (ev) => {
       desmarcados = new Set();
       altura = null;

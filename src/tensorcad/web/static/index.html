@@ -148,6 +148,15 @@
           <p class="erro-campo"></p>
           <p class="dica">Banco 2 (1ª linha do par MDDQ/MDDZ): correia + 1000.</p>
         </div>
+        <div class="campo" data-campo="frequencia_hz">
+          <label for="conjunto-frequencia">Frequência do motor</label>
+          <select id="conjunto-frequencia">
+            <option value="60">60 Hz</option>
+            <option value="50">50 Hz</option>
+          </select>
+          <p class="erro-campo"></p>
+          <p class="dica" id="conjunto-motor-dica">Sem Hz/polos no PDF: 6 polos / 60 Hz. A lista de rpm das linhas segue a frequência.</p>
+        </div>
       </form>
       <div class="tabela-rolagem">
         <table id="conjunto-linhas" class="tabela tabela-conjunto">
@@ -162,7 +171,7 @@
         <button type="button" id="btn-conjunto-salvar" class="botao-mini" disabled title="Salvar os setups marcados deste PDF num arquivo de biblioteca">salvar biblioteca do conjunto .json</button>
         <span id="conjunto-resumo" class="dica"></span>
       </div>
-      <p class="dica">Marque as linhas que viram setup (par duplo com um motor marca as duas). Lidos do PDF: modelo, passagem, RPM exigida da máquina e potência do motor; o resto da tabela é ignorado. MDDQ e MDDZ são banco duplo; MDDY e MDDP, banco simples. Valor numa célula que cobre duas linhas vale para as duas (marcado como "mesclado"). Polia do motor: a menor com rpm da máquina ≥ 98 % da exigida. Polia da máquina (vazio = 355), rpm do motor (padrão = o do PDF) e polia do motor são trocados por linha; no par com um motor valem para as duas. Par duplo com um motor (kW mesclado) vira um setup com banco 2; com dois motores, um setup por linha e a 1ª linha fica com a correia + 1000.</p>
+      <p class="dica">Marque as linhas que viram setup (par duplo com um motor marca as duas). Lidos do PDF: modelo, passagem, RPM exigida da máquina e potência do motor; o resto da tabela é ignorado. MDDQ e MDDZ são banco duplo; MDDY e MDDP, banco simples. Valor numa célula que cobre duas linhas vale para as duas (marcado como "mesclado"). Polia do motor: a menor com rpm da máquina ≥ 98 % da exigida. Carcaça: pela potência (catálogo WEG W22, 6 polos); potência fora do catálogo usa a da próxima acima. Carcaça, polia da máquina (vazio = 355), rpm do motor (padrão = o do PDF ou 6 polos na frequência escolhida) e polia do motor são trocados por linha; no par com um motor valem para as duas. Par duplo com um motor (kW mesclado) vira um setup com banco 2; com dois motores, um setup por linha e a 1ª linha fica com a correia + 1000.</p>
       <section id="conjunto-altura" class="conjunto-altura" aria-label="Altura única do conjunto" hidden>
         <h3>Altura única do conjunto</h3>
         <form id="conjunto-altura-form" class="linha-parametros" autocomplete="off" novalidate>
@@ -319,17 +328,21 @@
         </details>
       </form>
 
-      <h2>Setups <span class="dica">(biblioteca)</span></h2>
-      <ul id="lista-setups-layout" class="lista-setups-layout" aria-label="Setups para criar casos"></ul>
-      <p class="dica">"+ caso" cria um caso neste layout com R e sufixo travados pelo setup. Crie e edite setups na aba <strong>Setups</strong>.</p>
+      <details id="painel-setups-layout" class="painel-dimensoes" open>
+        <summary><span>Setups <span class="dica">(biblioteca)</span></span></summary>
+        <ul id="lista-setups-layout" class="lista-setups-layout" aria-label="Setups para criar casos"></ul>
+        <p class="dica">"+ caso" cria um caso neste layout com R e sufixo travados pelo setup. Crie e edite setups na aba <strong>Setups</strong>.</p>
+      </details>
 
-      <h2>Carcaças</h2>
-      <ul id="lista-carcacas" class="lista-carcacas"></ul>
-      <p class="dica legenda">
-        <span class="chip" data-status="ok">OK</span> chapa completa
-        <span class="chip" data-status="parcial">PARCIAL</span> dados a confirmar
-        <span class="chip" data-status="erro">ERRO</span> indisponível
-      </p>
+      <details id="painel-carcacas" class="painel-dimensoes" open>
+        <summary><span>Carcaças</span></summary>
+        <ul id="lista-carcacas" class="lista-carcacas"></ul>
+        <p class="dica legenda">
+          <span class="chip" data-status="ok">OK</span> chapa completa
+          <span class="chip" data-status="parcial">PARCIAL</span> dados a confirmar
+          <span class="chip" data-status="erro">ERRO</span> indisponível
+        </p>
+      </details>
     </aside>
 
     <section class="area-desenho" aria-label="Desenho">

@@ -519,11 +519,27 @@ TRANSMISSAO_PADRAO = {
 
 
 def transmissao(ctx: Contexto) -> dict[str, list[float]]:
-    """Listas da tela de setups: polias da máquina e do motor e rpm do motor (WEG 60 Hz)."""
+    """Listas da tela de setups: polias da máquina e do motor e rpm do motor (WEG 60 Hz e,
+    derivada dela, 50 Hz)."""
+    from tensorcad.conjunto import rpms_motor
+
     try:
-        return carregar_transmissao(ctx.dir_padroes)
+        listas = dict(carregar_transmissao(ctx.dir_padroes))
     except FileNotFoundError:
-        return TRANSMISSAO_PADRAO
+        listas = dict(TRANSMISSAO_PADRAO)
+    listas["rpm_motor_50"] = rpms_motor(50, listas["rpm_motor"])
+    return listas
+
+
+def _rpm_valido(rpm: float, listas: dict[str, list[float]], hz: float | None = None) -> bool:
+    """rpm na lista WEG da frequência (as duas, sem frequência)."""
+    from tensorcad.conjunto import FREQUENCIAS, rpms_motor
+
+    return any(
+        abs(rpm - r) < 1e-6
+        for f in ((hz,) if hz else FREQUENCIAS)
+        for r in rpms_motor(f, listas["rpm_motor"])
+    )
 
 
 def _correia(
@@ -561,8 +577,8 @@ def setup(ctx: Contexto, corpo: dict[str, Any]) -> dict[str, Any]:
     if not nome:
         erros["nome"] = "o setup precisa de um nome"
     rpm = _num(corpo, "rpm_motor", erros, obrigatorio=True, positivo=True)
-    if rpm is not None and rpm not in listas["rpm_motor"]:
-        erros["rpm_motor"] = "fora da lista de rpm (WEG 60 Hz)"
+    if rpm is not None and not _rpm_valido(rpm, listas):
+        erros["rpm_motor"] = "fora da lista de rpm (WEG 60 Hz ou 50 Hz)"
     c1 = _correia(corpo, listas, erros)
     b2 = corpo.get("banco2")
     c2 = None
@@ -901,11 +917,24 @@ def conjunto(ctx: Contexto, corpo: Any) -> dict[str, Any]:
     D = _num(corpo, "polia_maquina", erros, obrigatorio=False, positivo=True)
     if D is None and "polia_maquina" not in erros:
         D = float((listas.get("polia_maquina") or [355.0])[0])
+    # motor: Hz/polos do PDF; sem eles, 6 polos / 60 Hz. A frequência pode vir da tela.
+    polos = cab.get("polos") if isinstance(cab.get("polos"), int) and cab["polos"] > 0 else None
+    polos = polos or cj.POLOS_PADRAO
+    hz = _num(corpo, "frequencia_hz", erros, obrigatorio=False, positivo=True)
+    if hz is None and "frequencia_hz" not in erros:
+        f_pdf = cab.get("frequencia_hz")
+        hz = float(f_pdf) if isinstance(f_pdf, int | float) and f_pdf > 0 else None
+        hz = hz or float(cj.FREQUENCIA_PADRAO)
+    if hz is not None and hz not in cj.FREQUENCIAS:
+        erros["frequencia_hz"] = "use 60 ou 50 Hz"
     rpm = _num(corpo, "rpm_motor", erros, obrigatorio=False, positivo=True)
-    if rpm is None and "rpm_motor" not in erros:
-        rpm = cab.get("rpm_sincrona") if isinstance(cab.get("rpm_sincrona"), int | float) else None
-        rpm = float(rpm) if rpm else None  # sem rpm no PDF: cada linha escolhe
-    polos = cab.get("polos") if isinstance(cab.get("polos"), int) else None
+    if rpm is None and "rpm_motor" not in erros and hz:
+        rpm = cj.rpm_sincrona(hz, polos)
+    try:
+        potencias = carregar_potencias(ctx.dir_padroes)
+    except FileNotFoundError:
+        potencias = {}
+    catalogo = sorted(set(potencias.values()), key=lambda c: (int(cj.numero_carcaca(c)), c))
     ajustes: dict[int, cj.Ajuste] = {}
     brutos = corpo.get("ajustes") or {}
     if not isinstance(brutos, dict):
@@ -921,22 +950,22 @@ def conjunto(ctx: Contexto, corpo: Any) -> dict[str, Any]:
             sub["polia_motor"] = "fora da lista de polias do motor"
         dm = _num(v, "polia_maquina", sub, obrigatorio=False, positivo=True)
         rm = _num(v, "rpm_motor", sub, obrigatorio=False, positivo=True)
-        if rm is not None and rm not in listas["rpm_motor"]:
-            sub["rpm_motor"] = "fora da lista de rpm (WEG 60 Hz)"
+        if rm is not None and not _rpm_valido(rm, listas, hz):
+            sub["rpm_motor"] = f"fora da lista de rpm (WEG {hz or 60:g} Hz)"
+        carc = str(v.get("carcaca") or "").strip() or None
+        if carc is not None and carc not in catalogo:
+            sub["carcaca"] = "carcaça fora do catálogo WEG"
         erros.update({f"ajustes.{k}.{n}": m for n, m in sub.items()})
         try:
-            ajustes[int(k)] = cj.Ajuste(c, d, dm, rm)
+            ajustes[int(k)] = cj.Ajuste(c, d, dm, rm, carc)
         except ValueError:
             erros[f"ajustes.{k}"] = "linha inválida"
     if erros:
         raise ErroEntrada(erros)
     assert L is not None and D is not None
     linhas = [_linha_raiacao(d, i) for i, d in enumerate(linhas_brutas)]
+    assert hz is not None
     p = cj.Parametros(L, D, rpm, tuple(listas["polia_motor"]), polos)
-    try:
-        potencias = carregar_potencias(ctx.dir_padroes)
-    except FileNotFoundError:
-        potencias = {}
     com_chapa = frozenset(
         c for c, cc in ctx.padroes.linhas.items() if f"CH-{c}" in ctx.padroes.chapas
     )
@@ -954,6 +983,7 @@ def conjunto(ctx: Contexto, corpo: Any) -> dict[str, Any]:
             "potencia_kw": s.potencia_kw,
             "polos": polos,
             "carcaca": s.carcaca,
+            "carcaca_automatica": s.carcaca_automatica,
             "polia_maquina": s.polia_maquina,
             "rpm_motor": s.rpm_motor,
             "polia_motor": s.polia_motor,
@@ -1001,7 +1031,15 @@ def conjunto(ctx: Contexto, corpo: Any) -> dict[str, Any]:
         "setups": out,
         "ignoradas": list(r.ignoradas),
         "avisos": list(r.avisos),
-        "parametros": {"correia": L, "polia_maquina": D, "rpm_motor": rpm, "polos": polos},
+        "parametros": {
+            "correia": L,
+            "polia_maquina": D,
+            "rpm_motor": rpm,
+            "polos": polos,
+            "frequencia_hz": hz,
+            "rpms_motor": cj.rpms_motor(hz, listas["rpm_motor"]),
+            "carcacas": catalogo,
+        },
     }
 
 

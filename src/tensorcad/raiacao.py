@@ -226,7 +226,10 @@ def interpretar(palavras: Sequence[Palavra], anotacoes: Sequence[Palavra] = ()) 
     cab = _cabecalho(horizontais, todas)
     avisos: list[str] = []
     if cab.rpm_sincrona is None:
-        avisos.append("Hz / polos do motor não encontrados no PDF (ex.: '60 Hz / 6 polos')")
+        avisos.append(
+            "Hz / polos do motor não encontrados no PDF (ex.: '60 Hz / 6 polos'): "
+            "usados 6 polos / 60 Hz (a frequência pode ser trocada na tela)"
+        )
 
     # fim do cabeçalho: títulos das colunas lidas. Texto vertical abaixo dele não é título
     # (marcas soltas de um PDF com o texto em desenho, por exemplo)
