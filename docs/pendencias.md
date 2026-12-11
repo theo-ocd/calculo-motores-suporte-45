@@ -234,7 +234,7 @@ Detalhes em `docs/setups_conjunto.md` (C7). Suposições e limites:
   conjunto continua sendo o lugar de conferir.
 - **Uma página**, como o leitor com texto. Letras de 3 a 15 pt.
 - **Comentário colado sobre a tabela** (ex. "37" sobre o kW de T5): só aviso, vale o valor
-  impresso. **A confirmar com o usuário:** o comentário deve substituir o valor impresso?
+  impresso. Confirmado pelo usuário após a v0.6.57: "manter só como aviso por enquanto".
 - Leitura de ~3 s no PDF real (contra < 1 s com texto).
 - numpy e Pillow passaram a ser dependências declaradas (já vinham com pandas e
   pdfplumber). fontTools só no `dev` (gerar as referências e o PDF de teste).
