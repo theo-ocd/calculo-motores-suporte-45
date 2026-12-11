@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tensorcad"
-version = "0.6.55"
+version = "0.6.57"
 description = "Cálculo da posição de motor sobre chapa-guia inclinada (base tensora) e exportação para AutoCAD."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -15,6 +15,8 @@ dependencies = [
     "ezdxf>=1.1",
     "typer>=0.12",
     "pdfplumber>=0.11",  # leitura da Tabela de Raiação (setups em conjunto, C1)
+    "numpy>=1.24",  # leitura de PDF com as letras em curvas (glifos)
+    "Pillow>=9.0",  # idem (já vêm com pandas e pdfplumber)
 ]
 
 [project.optional-dependencies]
@@ -24,6 +26,7 @@ dev = [
     "hypothesis>=6.90",
     "ruff>=0.4",
     "reportlab>=4.0",  # gera o PDF sintético dos testes (tests/dados)
+    "fonttools>=4.40",  # letras de referência (scripts/gerar_glifos.py) e PDF em curvas
 ]
 build = ["pyinstaller>=6.0"]
 
@@ -34,7 +37,7 @@ tensorcad = "tensorcad.cli:app"
 where = ["src"]
 
 [tool.setuptools.package-data]
-tensorcad = ["py.typed", "web/static/*"]
+tensorcad = ["py.typed", "web/static/*", "glifos_referencia.json"]
 
 [tool.ruff]
 line-length = 100

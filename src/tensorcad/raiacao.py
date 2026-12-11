@@ -34,6 +34,7 @@ ROTULOS_CABECALHO = {
 _HZ_POLOS = re.compile(r"(\d{2})\s*hz\s*/\s*(\d{1,2})\s*polos", re.IGNORECASE)
 _TOL_LINHA = 2.5  # mm de página (pt): palavras na mesma linha
 _TOL_COLUNA = 4.0  # pt: palavras verticais do mesmo título
+_VAO_TITULO = 12.0  # pt: vão vertical máximo entre palavras do mesmo título
 
 
 class ErroLeitura(ValueError):
@@ -137,9 +138,19 @@ def _colunas(verticais: Sequence[Palavra]) -> list[_Coluna]:
     """
     cols = []
     for g in _agrupar(verticais, lambda p: p.x0, _TOL_COLUNA):
-        g = sorted(g, key=lambda p: -p.top)
-        titulo = " ".join(p.texto[::-1] for p in g)
-        cols.append(_Coluna(titulo, statistics.fmean(p.xc for p in g), max(p.bottom for p in g)))
+        # mesmo x, mas longe na vertical (marca solta abaixo do título): título à parte
+        partes: list[list[Palavra]] = []
+        for p in sorted(g, key=lambda p: p.top):
+            if partes and p.top - partes[-1][-1].bottom <= _VAO_TITULO:
+                partes[-1].append(p)
+            else:
+                partes.append([p])
+        for parte in partes:
+            parte.sort(key=lambda p: -p.top)
+            titulo = " ".join(p.texto[::-1] for p in parte)
+            cols.append(
+                _Coluna(titulo, statistics.fmean(p.xc for p in parte), max(p.bottom for p in parte))
+            )
     return cols
 
 
@@ -183,8 +194,11 @@ def _cabecalho(horizontais: Sequence[Palavra], cols: Sequence[_Coluna]) -> Cabec
     return Cabecalho(**{k: (v or None) for k, v in campos.items()}, frequencia_hz=hz, polos=polos)
 
 
-def interpretar(palavras: Sequence[Palavra]) -> TabelaRaiacao:
-    """Tabela de Raiação a partir das palavras posicionadas de uma página."""
+def interpretar(palavras: Sequence[Palavra], anotacoes: Sequence[Palavra] = ()) -> TabelaRaiacao:
+    """Tabela de Raiação a partir das palavras posicionadas de uma página.
+
+    `anotacoes`: comentários de texto colados sobre o PDF (ex. um "37" em vermelho sobre a
+    potência). Não substituem o valor impresso; cada um sobre uma célula vira aviso."""
     verticais = [p for p in palavras if p.vertical]
     horizontais = [p for p in palavras if not p.vertical]
     todas = _colunas(verticais)
@@ -214,15 +228,20 @@ def interpretar(palavras: Sequence[Palavra]) -> TabelaRaiacao:
     if cab.rpm_sincrona is None:
         avisos.append("Hz / polos do motor não encontrados no PDF (ex.: '60 Hz / 6 polos')")
 
+    # fim do cabeçalho: títulos das colunas lidas. Texto vertical abaixo dele não é título
+    # (marcas soltas de um PDF com o texto em desenho, por exemplo)
+    topo = max(c.bottom for c in (col_modelo, col_pass, col_rpm, col_kw))
     # colunas de dados: o subtítulo de Hz/polos não é coluna própria
-    cols = sorted((c for c in todas if not _HZ_POLOS.search(c.titulo)), key=lambda c: c.xc)
+    cols = sorted(
+        (c for c in todas if not _HZ_POLOS.search(c.titulo) and c.bottom <= topo + _TOL_LINHA),
+        key=lambda c: c.xc,
+    )
     limites = [(a.xc + b.xc) / 2 for a, b in zip(cols, cols[1:], strict=False)]
 
     def coluna_de(p: Palavra) -> _Coluna:
         i = sum(1 for lim in limites if p.xc > lim)
         return cols[i]
 
-    topo = max(c.bottom for c in cols)
     corpo = [p for p in horizontais if p.top > topo]
     # fim da tabela: primeira linha de legenda (ex. "Posição:") na coluna do modelo
     fim = min(
@@ -273,5 +292,21 @@ def interpretar(palavras: Sequence[Palavra]) -> TabelaRaiacao:
                 rpm_mesclado=m_rpm,
                 kw_mesclado=m_kw,
             )
+        )
+    for a in anotacoes:
+        if not a.texto.strip() or not (topo < a.yc < fim):
+            continue
+        dist, i = min((abs(a.yc - c), i) for i, c in enumerate(centros))
+        if dist > passo:
+            continue
+        col = coluna_de(a)
+        impresso = " ".join(p.texto for p in linhas_txt[i] if coluna_de(p) is col)
+        if col is col_rpm:
+            impresso = v_rpm.get(i, ("", False))[0]
+        elif col is col_kw:
+            impresso = v_kw.get(i, ("", False))[0]
+        avisos.append(
+            f"linha {i + 1} ({linhas[i].passagem}): anotação '{a.texto.strip()}' sobre a coluna "
+            f"{col.titulo}; o valor usado é o impresso ('{impresso or '-'}'), confira"
         )
     return TabelaRaiacao(cab, tuple(linhas), tuple(avisos))

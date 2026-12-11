@@ -221,6 +221,47 @@ Textos atualizados: o caso ativo (caso a partir de O2) e "Salvar e exportar" (ab
 CONJUNTO). A etapa "Casos a partir de setups" passou para depois do caso ativo, a nova
 ordem da tela.
 
+### C7: PDF com as letras em curvas (sem texto) — feita
+Pedido após o teste da v0.6.55: um PDF da Tabela de Raiação (impresso para PDF pelo
+PDF-XChange, modo GDI) não era reconhecido. Esse PDF não tem texto: cada letra virou um
+desenho (contornos preenchidos). O usuário escolheu **reconhecer as letras pelo formato**,
+sem OCR e sem dependência nova.
+
+- `tensorcad/glifos.py` (núcleo puro): contornos → letras → palavras posicionadas, no mesmo
+  formato do `pdfplumber` (`Palavra`). O resto da leitura (`raiacao.interpretar`) é o mesmo.
+  1. **Peças → letras:** furo vai para a letra que o contém (o, a, e, 0, 6…); pingo do i e
+     acentos vão para a letra empilhada mais próxima; os dois pontos do ":" e as barras do
+     "=" se juntam; o rabo do Q também.
+  2. **Tamanho de referência:** altura das maiúsculas da linha (texto de pé) ou da coluna
+     (texto girado).
+  3. **Orientação:** letras vizinhas na mesma linha → texto de pé; na mesma coluna → texto
+     girado 90° (títulos das colunas, lidos de baixo para cima). Letra solta segue as
+     palavras alinhadas com ela (o "/" de "Motor / kW"); sem vizinhas, pelo formato.
+  4. **Letra:** imagem 16×16 do contorno, suavizada, comparada com as letras de referência
+     (mais próxima, também pelas proporções). Sem referência próxima: "?" (vira aviso de
+     valor ilegível, nada é inventado).
+  5. **Palavras:** vão entre letras maior que 0,40 da altura das maiúsculas separa palavras
+     (0,60 entre algarismos: o "1" é estreito e um número não tem espaço dentro).
+- Letras de referência: `tensorcad/glifos_referencia.json` (225 letras, ~90 kB), gerado
+  por `scripts/gerar_glifos.py` a partir da Liberation Sans (métricas da Arial), Regular e
+  Bold. O "1" e o "Q" da Arial diferem dos da Liberation: entram como formas extras tiradas
+  do PDF real (`--extra`, só o formato; nem o PDF nem a posição das letras vão para o
+  repositório).
+- `leitor_pdf.py`: PDF com texto continua lido como antes; sem texto, usa as letras
+  desenhadas; sem texto e sem desenho de letras: "o PDF não tem texto (página escaneada ou
+  vazia)".
+- **Comentários colados no PDF** (FreeText, ex. um "37" em vermelho sobre o kW de T5 no PDF
+  real): não trocam o valor impresso; cada um sobre uma célula da tabela vira aviso ("anotação
+  '37' sobre a coluna Motor / kW; o valor usado é o impresso ('45,0'), confira").
+- `raiacao.py`: o fim do cabeçalho vem só dos títulos usados (Modelo, Passagem, RPM, kW), e
+  palavras verticais do mesmo x mas longe do título (> 12 pt) não entram no título.
+- Testes: `tests/dados/raiacao_sintetica_curvas.pdf`, o mesmo conteúdo do PDF sintético com
+  as letras em curvas e um comentário "37"; tem de dar a mesma tabela do PDF com texto
+  (`tests/test_glifos.py`). O `.exe` também é testado com ele no CI.
+- PDF real enviado (não versionado): 15 linhas, todos os modelos, passagens, RPM e kW
+  certos, inclusive células mescladas; cabeçalho completo. Esse PDF não traz Hz/polos
+  (aviso) e tem o comentário "37" sobre T5 (aviso). Leitura em ~3 s.
+
 ## Respostas da rodada 2 (C0 fechada)
 
 | # | Pergunta | Resposta |
