@@ -769,9 +769,11 @@ def test_setups_no_navegador(url: str, tmp_path: Path) -> None:
             pg.reload()
             pg.wait_for_selector("#conexao[data-estado='ok']", timeout=10_000)
 
-            # aba Setups troca a tela inteira
+            # aba Setups troca a tela inteira; as abas ficam no mesmo lugar nas duas telas
             assert pg.locator("#tela-setups").is_hidden()
+            x_layout = pg.locator("#aba-setups").bounding_box()["x"]
             pg.click("#aba-setups")
+            assert pg.locator("#aba-setups").bounding_box()["x"] == pytest.approx(x_layout, abs=1)
             assert pg.locator("#tela-setups").is_visible() and pg.locator("main.layout").is_hidden()
             assert pg.locator("#setup-polia-motor option").count() == 14
             pg.fill("#setup-nome", "MDDL")
@@ -780,6 +782,10 @@ def test_setups_no_navegador(url: str, tmp_path: Path) -> None:
             pg.select_option("#setup-rpm", "1200")
             pg.wait_for_selector("#setup-status:has-text('MDDL-170-5000')", timeout=10_000)
             assert "2.085,61" in pg.inner_text("#setup-resumo")
+            # resultado compacto: rótulo e valor na mesma linha
+            rot = pg.locator("#setup-resumo dt >> nth=1").bounding_box()
+            val = pg.locator("#setup-resumo dd >> nth=1").bounding_box()
+            assert abs(rot["y"] - val["y"]) < 4
             assert "2.160,61" in pg.inner_text("#setup-resumo")
             pg.click("#btn-setup-salvar")
             pg.wait_for_function("document.querySelectorAll('#lista-setups li').length === 1")
@@ -856,6 +862,10 @@ def test_setups_no_navegador(url: str, tmp_path: Path) -> None:
 
             # limpar a biblioteca (recomeçar outro projeto): casos ficam como estão
             assert pg.locator("#btn-biblioteca-limpar").is_enabled()
+            # botão inteiro dentro do painel (não cortado)
+            painel = pg.locator("#tela-setups > aside").first.bounding_box()
+            botao = pg.locator("#btn-biblioteca-limpar").bounding_box()
+            assert botao["x"] + botao["width"] <= painel["x"] + painel["width"]
             pg.click("#btn-biblioteca-limpar")
             assert pg.locator("#lista-setups li").count() == 0
             assert pg.locator("#btn-biblioteca-limpar").is_disabled()
