@@ -211,3 +211,15 @@ linha da tabela; o formulário fica só com a correia comum.
   biblioteca deste navegador para recomeçar outro projeto, após confirmação que lembra de
   salvar o .json antes. Os casos já criados guardam a sua cópia do setup e ficam como estão
   (aparecem com o aviso de setup fora da biblioteca, como ao abrir em outro computador).
+
+### Ajustes visuais da aba Setups (pedido após o teste da v0.6.55)
+
+- Abas Setups/Layout no mesmo lugar nas duas telas, junto a "posição do motor". Na aba
+  Setups, sem a barra do projeto, as informações (dados, versão, conexão) vão para a direita.
+- Coluna da biblioteca larga: ocupa a sobra da tela, com a lista em colunas e a altura da
+  tela. Formulário com até 540 px e resultado com até 400 px.
+- Botões da biblioteca quebram linha em vez de cortar. "limpar biblioteca" em vermelho,
+  como "limpar memória".
+- Resultado do setup compacto: rótulo e valor na mesma linha.
+- O botão **tutorial** está no PR #45 (T8), ainda não mergeado. Por isso não aparece na
+  v0.6.55.

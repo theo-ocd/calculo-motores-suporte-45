@@ -138,7 +138,10 @@ const Setups = (() => {
     const dd = document.createElement("dd");
     dd.textContent = val;
     if (destaque) dd.classList.add("destaque");
-    dl.append(dt, dd);
+    // rótulo e valor na mesma linha (.resumo div)
+    const d = document.createElement("div");
+    d.append(dt, dd);
+    dl.append(d);
   }
   function mostrar(r, msg = "") {
     const st = $("setup-status");
