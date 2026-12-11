@@ -345,6 +345,10 @@ body:not([data-aba="setups"]) .so-aba-setups { display: none !important; }
 /* abas no mesmo lugar nas duas telas (junto ao nome): sem a barra do projeto, as
    informações vão para a direita */
 body[data-aba="setups"] .topo-info { margin-left: auto; }
+.marca, .abas, .acoes { flex-shrink: 0; }
+.topo-info { min-width: 0; }
+.topo-info > :not(#fonte-dados) { flex-shrink: 0; }
+#fonte-dados { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* aba Setups: a biblioteca ocupa a sobra da tela; formulário e resultado com largura fixa */
 .tela-setups { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(380px, 1fr) minmax(380px, 540px) minmax(300px, 400px); gap: 0; }
 .tela-setups > aside:first-child { display: flex; flex-direction: column; }
