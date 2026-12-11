@@ -5,7 +5,10 @@ A partir da Tabela de Raiação lida (`raiacao`), monta um setup por motor:
 - **Polia do motor:** a menor da lista com rpm da máquina ≥ (1 − 2 %) · RPM exigida
   (`rpm_maquina = rpm_motor · d / D`). Pode ser trocada por linha, assim como a polia da
   máquina D e o rpm do motor (padrões: 355 e o rpm do PDF).
-- **Carcaça:** pela potência e pelos polos (`motores_potencia.csv`, catálogo WEG W22).
+- **Carcaça:** pela potência e pelos polos (`motores_potencia.csv`, catálogo WEG W22). Nunca
+  fica vazia: potência fora do catálogo usa a da próxima potência acima; polos sem tabela
+  usam a de 6 polos (ambos com aviso). Pode ser trocada por linha.
+- **Motor:** sem Hz/polos no PDF, 6 polos e 60 Hz (1.200 rpm); 50 Hz é opção.
 - **Banco simples** (MDDY, MDDP…): uma linha = um setup, correia comum L.
 - **Banco duplo** (MDDQ/MDDZ), duas linhas seguidas do mesmo modelo:
   - kW em célula mesclada = **um motor**: um setup só, banco 1 com a segunda linha (L) e
@@ -14,7 +17,7 @@ A partir da Tabela de Raiação lida (`raiacao`), monta um setup por motor:
     correia L + 1000 (posição do banco 2) e a segunda com L.
 - Linhas sem acionamento não geram setup.
 
-Nada é inventado: polia ou carcaça que não se acha vira aviso no setup.
+Polia que não se acha vira aviso no setup; carcaça só fica vazia acima do catálogo.
 """
 
 from __future__ import annotations
@@ -27,6 +30,9 @@ from typing import Literal
 from .raiacao import LinhaRaiacao
 
 TOLERANCIA_RPM = 0.02  # rotação até 2 % abaixo da exigida é aceita (C0)
+POLOS_PADRAO = 6  # PDF sem polos (pedido do usuário)
+FREQUENCIA_PADRAO = 60  # Hz; 50 Hz é opção na tela
+FREQUENCIAS = (60, 50)
 ACRESCIMO_BANCO2 = 1000.0  # correia do banco 2 = L + 1000 (C0)
 
 Posicao = Literal["simples", "banco1", "banco2", "duplo"]
@@ -58,6 +64,7 @@ class Ajuste:
     polia_motor: float | None = None
     polia_maquina: float | None = None
     rpm_motor: float | None = None
+    carcaca: str | None = None  # como no catálogo, ex. "225S/M"
 
 
 @dataclass(frozen=True)
@@ -70,6 +77,7 @@ class SetupConjunto:
     rpm_exigida: float
     potencia_kw: float
     carcaca: str | None  # como no catálogo, ex. "250S/M"
+    carcaca_automatica: bool
     polia_maquina: float
     rpm_motor: float | None
     polia_motor: float | None
@@ -128,6 +136,37 @@ def carcaca_por_potencia(
         if p == polos and abs(kw - potencia_kw) < 0.01:
             return carc
     return None
+
+
+def rpm_sincrona(frequencia_hz: float, polos: int) -> float:
+    return 120 * frequencia_hz / polos
+
+
+def rpms_motor(frequencia_hz: float, rpms_60: Sequence[float]) -> list[float]:
+    """Lista de rpm do motor na frequência: a de 60 Hz (dados) vezes f/60."""
+    return [round(r * frequencia_hz / 60, 6) for r in rpms_60]
+
+
+def carcaca_catalogo(
+    potencia_kw: float, polos: int | None, tabela: Mapping[tuple[int, float], str]
+) -> tuple[str | None, str | None]:
+    """(carcaça, aviso). Sem polos: 6. Polos sem tabela: a de 6 polos. Potência fora do
+    catálogo: a da próxima potência acima. Só fica vazia acima da maior potência."""
+    polos = polos or POLOS_PADRAO
+    avisos: list[str] = []
+    linhas = sorted((kw, c) for (p, kw), c in tabela.items() if p == polos)
+    if not linhas:
+        linhas = sorted((kw, c) for (p, kw), c in tabela.items() if p == POLOS_PADRAO)
+        avisos.append(f"catálogo sem {polos} polos: usada a carcaça de {POLOS_PADRAO} polos")
+    acima = [(kw, c) for kw, c in linhas if kw >= potencia_kw - 0.01]
+    if not acima:
+        maior = linhas[-1][0] if linhas else 0
+        avisos.append(f"{potencia_kw:g} kW acima do catálogo ({maior:g} kW): escolha a carcaça")
+        return None, "; ".join(avisos)
+    kw, carc = acima[0]
+    if abs(kw - potencia_kw) >= 0.01:
+        avisos.append(f"{potencia_kw:g} kW fora do catálogo: carcaça de {kw:g} kW")
+    return carc, "; ".join(avisos) or None
 
 
 def numero_carcaca(carcaca: str) -> str:
@@ -211,10 +250,14 @@ def montar(
                     f"nenhuma polia do motor atinge {rpm_ex:g} rpm com {rpm_m:g} rpm "
                     f"no motor e polia da máquina {D:g}"
                 )
-        carc = carcaca_por_potencia(kw, p.polos, potencias)
-        if carc is None:
-            msgs.append(f"carcaça não encontrada para {kw:g} kW / {p.polos or '?'} polos")
-        elif numero_carcaca(carc) not in carcacas_com_chapa:
+        manual = next((aj(ln).carcaca for ln in grupo if aj(ln).carcaca), None)
+        if manual:
+            carc = manual
+        else:
+            carc, aviso_carc = carcaca_catalogo(kw, p.polos, potencias)
+            if aviso_carc:
+                msgs.append(aviso_carc)
+        if carc is not None and numero_carcaca(carc) not in carcacas_com_chapa:
             msgs.append(f"chapa da carcaça {numero_carcaca(carc)} a preencher")
         if posicao == "banco2":
             msgs.append("motor do banco 2 (correia + 1000)")
@@ -227,6 +270,7 @@ def montar(
             rpm_exigida=rpm_ex,
             potencia_kw=kw,
             carcaca=carc,
+            carcaca_automatica=manual is None,
             polia_maquina=D,
             rpm_motor=rpm_m,
             polia_motor=pol.polia_motor if pol else None,

@@ -52,6 +52,32 @@ Com O2 a 540: sobre os arcos R1 em H = 1646, a distância a O2 é 2602,35 (0 %) 
 - Planilha `.xlsx`: bloco "Tensionamento para banco duplo" na aba do caso, com status e H
   calculados com a restrição. A aba oculta `_entradas` guarda R2_min/R2_max.
 
+## 1 motor ou 2 motores (v0.8)
+
+Pedido do usuário: com o tensionamento para banco duplo ligado, cada caso escolhe
+**1 motor** ou **2 motores** (botões logo abaixo do switch).
+
+- **1 motor** (o que existia): uma carcaça; em cada tensão, o centro do motor fica a ≥ R1
+  de O1 e ≤ R2 de O2 (trecho entre os arcos). R2_min/R2_max ficam no próprio caso.
+- **2 motores** (resposta do usuário: "dois casos ligados"): um caso por motor, cada um
+  com a sua carcaça. O caso atual fica como banco 1 (R a partir de O1) e é criado o caso
+  `<nome>-B2` (R a partir de O2, com os R2 que estavam no caso). Os dois ficam ligados pela
+  marca `par` no projeto e usam **a mesma H**:
+  - sem H informada: a H que maximiza a menor folga dos dois motores (o mesmo critério da
+    altura única do conjunto, `altura_conjunto.resolver`, com os dois casos);
+  - com H informada: a H informada (já é do projeto, vale para os dois).
+  - O mesmo vale para o tubo horizontal (altura do tubo comum).
+- Tela: "ir para o outro motor" troca de caso; a lista marca os dois com ⇄; o resumo
+  mostra "H comum dos 2 motores" e a folga de cada motor nessa H. Voltar para "1 motor"
+  desfaz o par (os dois casos continuam). Excluir um caso do par desfaz o par.
+- API: `POST /api/calcular` e `/api/calcular_horizontal` aceitam `par` (o outro caso:
+  carcaca, motor_id, R_min, R_max, centro, ajustes, caso_id) e devolvem `altura_par`
+  (altura, informada, ok, faixas, folga_minima, folgas por caso, mensagem). Os centros do
+  par precisam ser diferentes; `par` não combina com o motor único entre os arcos.
+- Exportação `.xlsx`: os casos do par saem com a H comum (como H informada) e o título da
+  aba diz "banco duplo com 2 motores: mesma altura do caso …". O par só vale com o switch
+  do banco duplo ligado.
+
 ## Fora do escopo por enquanto
 
 - Banco duplo na CLI (`caso`, `lote`).

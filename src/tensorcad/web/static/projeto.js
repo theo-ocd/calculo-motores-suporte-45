@@ -21,7 +21,7 @@ const Projeto = (() => {
 
   function casoVazio(nome) {
     return { caso_id: nome, carcaca: primeiraCarcaca(), motor_id: null, R_min: "", R_max: "",
-      R2_min: "", R2_max: "", ajustes: { chapa: {}, motor: {} }, centro: "O1", _status: "" };
+      R2_min: "", R2_max: "", ajustes: { chapa: {}, motor: {} }, centro: "O1", par: null, _status: "" };
   }
   function horizontalVazio() {
     return { altura_tubo: "", comprimento_tubo: "", invertido: false, ativo: 0, casos: [casoVazio("th-1")] };
@@ -100,6 +100,7 @@ const Projeto = (() => {
     $("motor-invertido").checked = Boolean(p.horizontal.invertido);
     const c = ativo();
     $("info-centro").hidden = c.centro !== "O2";
+    mostrarPar();
     $("caso_id").value = c.setup ? baseDoNome(c) : c.caso_id;
     aplicarTravas(c);
     $("R_min").value = texto(c.R_min);
@@ -195,6 +196,66 @@ const Projeto = (() => {
     aviso(`caso ${c.caso_id} criado do setup (R ${c.R_min} / ${c.R_max} travados)`);
   }
 
+  // ---------------------------------------------------------------- banco duplo, 2 motores
+  // Dois casos ligados pela mesma marca `par`: um a partir de O1, o outro de O2, cada um
+  // com a sua carcaça; o cálculo de cada um recebe o outro e usa a mesma H.
+  const parceiro = (c) => (c && c.par ? L().casos.find((x) => x !== c && x.par === c.par) || null : null);
+  const temPar = () => Boolean(p && p.banco_duplo && parceiro(ativo()));
+  function dadosPar(c = ativo()) {
+    const o = p && p.banco_duplo ? parceiro(c) : null;
+    if (!o || !o.R_min || !o.R_max) return null;
+    return { caso_id: o.caso_id, carcaca: o.carcaca, motor_id: o.motor_id, R_min: o.R_min,
+      R_max: o.R_max, centro: o.centro === "O2" ? "O2" : "O1", ajustes: o.ajustes };
+  }
+  function mostrarPar() {
+    if (!p) return;
+    const c = ativo();
+    const o = parceiro(c);
+    const ligado = $("banco-duplo").checked;
+    const dois = Boolean(ligado && o);
+    for (const r of document.querySelectorAll("input[name='banco-modo']")) r.checked = r.value === (dois ? "2" : "1");
+    $("info-par").hidden = !dois;
+    $("linha-r2").hidden = !ligado || dois;
+    if (dois) {
+      const banco = (x) => (x.centro === "O2" ? "banco 2 (O2)" : "banco 1 (O1)");
+      $("info-par-texto").textContent =
+        `2 motores: este caso é o ${banco(c)}; o outro motor é ${o.caso_id} — ${banco(o)}, ` +
+        `carcaça ${o.carcaca || "?"}. Os dois ficam na mesma H.` +
+        (o.R_min && o.R_max ? "" : ` Preencha R_min e R_max de ${o.caso_id}.`);
+    }
+  }
+  function doisMotores() {
+    lerFormulario();
+    const c = ativo();
+    if (parceiro(c)) return mostrarPar();
+    const marca = `par-${Date.now().toString(36)}`;
+    const base = (c.setup ? baseDoNome(c) : c.caso_id) || "caso";
+    const o = casoVazio(nomeLivre(`${base}-B${c.centro === "O2" ? 1 : 2}`));
+    o.carcaca = c.carcaca;
+    o.centro = c.centro === "O2" ? "O1" : "O2";
+    // os raios do banco 2 que estavam no caso passam para o outro motor
+    o.R_min = c.R2_min || "";
+    o.R_max = c.R2_max || "";
+    c.par = o.par = marca;
+    L().casos.splice(L().ativo + 1, 0, o);
+    carregarNoFormulario();
+    atualizarStatusTodos();
+    aviso(`2 motores: caso ${o.caso_id} criado para o ${o.centro === "O2" ? "banco 2 (O2)" : "banco 1 (O1)"}, na mesma H de ${c.caso_id}`);
+  }
+  function umMotor() {
+    lerFormulario();
+    const c = ativo();
+    const o = parceiro(c);
+    if (!o) return mostrarPar();
+    c.par = o.par = null;
+    carregarNoFormulario();
+    aviso(`1 motor: par desfeito; ${o.caso_id} continua como caso separado`);
+  }
+  function irParaPar() {
+    const o = parceiro(ativo());
+    if (o) ativar(L().casos.indexOf(o));
+  }
+
   // ---------------------------------------------------------------- conjunto (C5)
   // Projeto novo a partir do conjunto: um caso por setup, altura única e layout do método.
   function deConjunto(d) {
@@ -265,6 +326,14 @@ const Projeto = (() => {
         m.title = `caso do setup ${c.setup.nome}${c.setup.sufixo}`;
         nome.append(m);
       }
+      const o = p.banco_duplo ? parceiro(c) : null;
+      if (o) {
+        const m = document.createElement("span");
+        m.className = "marca-par";
+        m.textContent = " ⇄";
+        m.title = `banco duplo com 2 motores: mesma H de ${o.caso_id}`;
+        nome.append(m);
+      }
       const info = document.createElement("span");
       info.className = "info-caso";
       info.textContent = `${c.carcaca || "—"} · ${c.R_min || "?"}/${c.R_max || "?"}`;
@@ -297,6 +366,7 @@ const Projeto = (() => {
   function duplicar() {
     lerFormulario();
     const c = copia(ativo());
+    c.par = null; // a cópia não entra no par
     if (c.setup) {
       // mantém o sufixo travado no fim do nome
       const usados = new Set(L().casos.map((x) => x.caso_id.toLowerCase()));
@@ -313,6 +383,8 @@ const Projeto = (() => {
   function excluir() {
     if (L().casos.length < 2) return;
     if (!window.confirm(`Excluir o caso "${ativo().caso_id}"?`)) return;
+    const o = parceiro(ativo());
+    if (o) o.par = null; // o outro motor do par fica como caso separado
     L().casos.splice(L().ativo, 1);
     L().ativo = Math.min(L().ativo, L().casos.length - 1);
     carregarNoFormulario();
@@ -339,6 +411,7 @@ const Projeto = (() => {
       g_manual: Array.isArray(c.g_manual) && c.g_manual.some((v) => v !== null) ? c.g_manual : null,
       setup: c.setup || null,
       centro: c.centro === "O2" ? "O2" : "O1",
+      par: c.par || null,
     }));
   }
   function serializar() {
@@ -376,6 +449,7 @@ const Projeto = (() => {
         : null,
       setup: c.setup && typeof c.setup === "object" && c.setup.sufixo ? c.setup : null,
       centro: c.centro === "O2" ? "O2" : "O1",
+      par: typeof c.par === "string" && c.par ? c.par : null,
       _status: "",
     }));
   }
@@ -490,6 +564,8 @@ const Projeto = (() => {
             g_manual: p.horizontal.altura_tubo ? c.g_manual || null : null,
             comprimento_tubo: p.horizontal.comprimento_tubo, invertido: p.horizontal.invertido }
         : { ...c, banco_duplo: banco(c), cota: p.cota || null };
+      const par = dadosPar(c);
+      if (par) Object.assign(corpo, { par, banco_duplo: null });
       try {
         const r = await obter(h ? "/api/calcular_horizontal" : "/api/calcular", {
           method: "POST",
@@ -584,6 +660,13 @@ const Projeto = (() => {
     casoDeSetup,
     deConjunto,
     centro: () => (p && ativo().centro === "O2" ? "O2" : "O1"),
+    temPar,
+    dadosPar: () => dadosPar(),
+    parceiro: () => (p ? parceiro(ativo()) : null),
+    mostrarPar,
+    doisMotores,
+    umMotor,
+    irParaPar,
     verificarSetup,
     gManual,
     definirGManual,

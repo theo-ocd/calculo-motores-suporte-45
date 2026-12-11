@@ -1,6 +1,6 @@
 "use strict";
 // tensorcad — setups de transmissão (S3): biblioteca no navegador, formulário com as
-// listas (polias, rpm WEG 60 Hz), cálculo no servidor (/api/setup) e arquivo próprio
+// listas (polias, rpm WEG 60 e 50 Hz), cálculo no servidor (/api/setup) e arquivo próprio
 // (formato tensorcad-setups v1), reaproveitável entre projetos.
 // Usa os globais de app.js ($, obter, fmt, numero) e Projeto (casos a partir de setups).
 
@@ -10,7 +10,7 @@ const Setups = (() => {
   const CHAVE = "tensorcad.setups.v1";
   let lista = []; // setups calculados (como devolvidos por /api/setup, com id)
   let ativo = -1; // índice em edição; -1 = novo
-  let listas = { polia_maquina: [], polia_motor: [], rpm_motor: [] };
+  let listas = { polia_maquina: [], polia_motor: [], rpm_motor: [], rpm_motor_50: [] };
   let timer = null;
   let ultimo = null; // último cálculo válido do formulário
 
@@ -361,7 +361,7 @@ const Setups = (() => {
       opcoes($(`${pre}-polia-maquina`), listas.polia_maquina);
       opcoes($(`${pre}-polia-motor`), listas.polia_motor);
     }
-    opcoes($("setup-rpm"), listas.rpm_motor, " rpm");
+    opcoes($("setup-rpm"), [...listas.rpm_motor, ...(listas.rpm_motor_50 || [])], " rpm");
     lista = ler();
     for (const id of ["setup-nome", "setup-correia", "setup2-correia"]) $(id).addEventListener("input", agendar);
     for (const id of ["setup-polia-maquina", "setup-polia-motor", "setup-rpm", "setup2-polia-maquina", "setup2-polia-motor"]) {
