@@ -102,12 +102,35 @@ def test_montar_ajustes_por_linha() -> None:
     assert c7.polia_motor == 125 and any("abaixo do limite" in a for a in c7.avisos)
 
 
-def test_montar_sem_polia_e_sem_carcaca() -> None:
-    linhas = [_ln(1, "MDDY", "X", 5000, 99)]
+def test_montar_sem_polia_e_acima_do_catalogo() -> None:
+    linhas = [_ln(1, "MDDY", "X", 5000, 999)]
     s = cj.montar(linhas, _p(), POT, COM_CHAPA).setups[0]
     assert not s.gerar and s.polia_motor is None and s.carcaca is None
     assert any("nenhuma polia" in a for a in s.avisos)
-    assert any("carcaça não encontrada" in a for a in s.avisos)
+    assert any("acima do catálogo" in a for a in s.avisos)
+
+
+def test_carcaca_nunca_vazia_no_catalogo() -> None:
+    tab = {(6, 30.0): "200L", (6, 37.0): "225S/M", (6, 45.0): "250S/M"}
+    assert cj.carcaca_catalogo(37, 6, tab) == ("225S/M", None)
+    assert cj.carcaca_catalogo(37, None, tab) == ("225S/M", None)  # sem polos: 6
+    c, a = cj.carcaca_catalogo(40, 6, tab)  # fora do catálogo: próxima acima
+    assert c == "250S/M" and a == "40 kW fora do catálogo: carcaça de 45 kW"
+    c, a = cj.carcaca_catalogo(37, 4, tab)  # polos sem tabela: a de 6
+    assert c == "225S/M" and "catálogo sem 4 polos" in a
+    c, a = cj.carcaca_catalogo(50, 6, tab)
+    assert c is None and "acima do catálogo" in a
+
+
+def test_carcaca_trocada_na_linha() -> None:
+    linhas = [_ln(1, "MDDY", "X", 560, 45)]
+    s = cj.montar(linhas, _p(), POT, COM_CHAPA, {1: cj.Ajuste(carcaca="280S/M")}).setups[0]
+    assert s.carcaca == "280S/M" and not s.carcaca_automatica
+
+
+def test_rpm_por_frequencia() -> None:
+    assert cj.rpm_sincrona(60, 6) == 1200 and cj.rpm_sincrona(50, 6) == 1000
+    assert cj.rpms_motor(50, [900, 1200, 1800, 3600]) == [750, 1000, 1500, 3000]
 
 
 def test_montar_duplo_sem_par_e_passagem_repetida() -> None:
@@ -232,15 +255,36 @@ def test_api_conjunto_polia_maquina_e_rpm_por_linha(ctx, leitura) -> None:
     assert r["T2"]["polia_maquina"] == 355 and r["T2"]["rpm_motor"] == 1200
 
 
-def test_api_conjunto_sem_rpm_no_pdf_pede_na_linha(ctx, leitura) -> None:
+def test_api_conjunto_sem_hz_polos_no_pdf_usa_6_polos_60_hz(ctx, leitura) -> None:
     base = {"linhas": leitura["linhas"], "cabecalho": {}, "correia": 5000}
     r = api.conjunto(ctx, base)
-    assert r["parametros"]["rpm_motor"] is None
-    assert all(x["setup"] is None for x in r["setups"])
-    assert "rpm do motor não lido no PDF: escolha na linha" in r["setups"][0]["avisos"]
+    par = r["parametros"]
+    assert (par["polos"], par["frequencia_hz"], par["rpm_motor"]) == (6, 60, 1200)
+    assert par["rpms_motor"] == [900, 1200, 1800, 3600]
+    assert all(x["setup"] is not None for x in r["setups"])
+    assert all(x["carcaca"] for x in r["setups"])
+    # 50 Hz: 1000 rpm e lista de 50 Hz; rpm de 60 Hz na linha passa a ser erro
+    r50 = api.conjunto(ctx, base | {"frequencia_hz": 50})
+    assert r50["parametros"]["rpm_motor"] == 1000
+    assert r50["parametros"]["rpms_motor"] == [750, 1000, 1500, 3000]
+    assert r50["setups"][0]["rpm_motor"] == 1000
     i = r["setups"][0]["indices"][0]
-    r2 = api.conjunto(ctx, base | {"ajustes": {str(i): {"rpm_motor": 1200}}})
-    assert r2["setups"][0]["rpm_motor"] == 1200 and r2["setups"][0]["setup"] is not None
+    with pytest.raises(api.ErroEntrada) as e:
+        api.conjunto(ctx, base | {"frequencia_hz": 50, "ajustes": {str(i): {"rpm_motor": 1200}}})
+    assert f"ajustes.{i}.rpm_motor" in e.value.erros
+
+
+def test_api_conjunto_carcaca_por_linha(ctx, leitura) -> None:
+    base = {"linhas": leitura["linhas"], "cabecalho": leitura["cabecalho"], "correia": 5000}
+    i = api.conjunto(ctx, base)["setups"][0]["indices"][0]
+    r = api.conjunto(ctx, base | {"ajustes": {str(i): {"carcaca": "280S/M"}}})
+    s = r["setups"][0]
+    assert s["carcaca"] == "280S/M" and s["carcaca_automatica"] is False
+    assert s["setup"]["conjunto"]["carcaca"] == "280S/M"
+    assert "280S/M" in r["parametros"]["carcacas"]
+    with pytest.raises(api.ErroEntrada) as e:
+        api.conjunto(ctx, base | {"ajustes": {str(i): {"carcaca": "999X"}}})
+    assert f"ajustes.{i}.carcaca" in e.value.erros
 
 
 @pytest.mark.parametrize(

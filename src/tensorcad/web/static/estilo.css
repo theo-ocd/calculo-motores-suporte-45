@@ -125,6 +125,7 @@ select:focus, input:focus { outline: 2px solid var(--acento); outline-offset: 0;
 
 /* ---------------------------------------------------------------- W1: formulário e resultados */
 .linha-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.linha-2[hidden], .seletor-layout[hidden], .info-setup[hidden], .tabela[hidden] { display: none; }
 .campo.invalido input, .campo.invalido select { border-color: var(--erro); }
 .erro-campo { color: var(--erro); font-size: 12px; margin: 0; min-height: 0; }
 .erro-campo:empty { display: none; }
@@ -370,6 +371,7 @@ input[readonly] { opacity: .75; cursor: not-allowed; border-style: dashed; }
 .info-setup p { margin: 0 0 4px; }
 .aviso-setup { color: var(--alerta); }
 .lista-casos .marca-setup { color: var(--acento); font-size: 11px; }
+.lista-casos .marca-par { color: var(--aviso, #f2c14e); font-size: 11px; }
 #lista-setups li { grid-template-columns: 10px 1fr; row-gap: 0; align-self: start; }
 #lista-setups li .info-caso { grid-column: 2; }
 

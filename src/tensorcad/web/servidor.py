@@ -45,6 +45,7 @@ MIME_ARQUIVO = {".xlsx": api.MIME_XLSX}
 LIMITE_CORPO = 256 * 1024
 # o PDF vai em base64 (≈ 4/3 do tamanho) dentro do JSON
 LIMITE_POR_ROTA = {"/api/ler_pdf": api.LIMITE_PDF * 4 // 3 + 4096}
+DESCARTE_MAXIMO = 32 * 1024 * 1024  # corpo grande demais: lido e descartado até este tamanho
 
 
 class Manipulador(BaseHTTPRequestHandler):
@@ -92,6 +93,15 @@ class Manipulador(BaseHTTPRequestHandler):
         except ValueError:
             tamanho = -1
         if not 0 <= tamanho <= LIMITE_POR_ROTA.get(caminho, LIMITE_CORPO):
+            # lê e descarta o corpo antes de responder: fechar com dados ainda chegando faz o
+            # Windows abortar a conexão e o cliente não recebe o 413
+            resto = min(max(tamanho, 0), DESCARTE_MAXIMO)
+            while resto > 0:
+                bloco = self.rfile.read(min(resto, 65536))
+                if not bloco:
+                    break
+                resto -= len(bloco)
+            self.close_connection = True
             self._json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"erro": "corpo inválido ou grande"})
             return
         try:

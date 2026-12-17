@@ -535,6 +535,63 @@ def test_projeto_varios_casos_json_e_xlsx(url: str, tmp_path: Path) -> None:
             nav.close()
 
 
+def test_banco_duplo_dois_motores_no_navegador(url: str) -> None:
+    sync = pytest.importorskip("playwright.sync_api")
+    with sync.sync_playwright() as p:
+        nav = _navegador(p)
+        try:
+            pg = nav.new_page(viewport={"width": 1500, "height": 1000})
+            erros: list[str] = []
+            pg.on("pageerror", lambda e: erros.append(str(e)))
+            pg.on("dialog", lambda d: d.accept())
+            pg.goto(url)
+            pg.wait_for_selector("#conexao[data-estado='ok']", timeout=10_000)
+            pg.evaluate("localStorage.clear()")
+            pg.click("#btn-limpar")
+            pg.fill("#caso_id", "MDDQ")
+            pg.fill("#R_min", "2086")
+            pg.fill("#R_max", "2161")
+            pg.click("label[for='banco-duplo']")
+            pg.fill("#R2_min", "2586")
+            pg.fill("#R2_max", "2661")
+            pg.wait_for_selector("#el-O2", timeout=10_000)
+
+            # 2 motores: cria o caso do banco 2 (a partir de O2) com os R2 e liga os dois
+            pg.check("input[name='banco-modo'][value='2']")
+            pg.wait_for_selector("#lista-casos li:has-text('MDDQ-B2')")
+            assert pg.locator("#lista-casos li .marca-par").count() == 2
+            assert pg.is_visible("#info-par") and not pg.is_visible("#R2_min")
+            assert "MDDQ-B2" in pg.inner_text("#info-par-texto")
+            pg.wait_for_selector("#resumo dt:has-text('H comum dos 2 motores')", timeout=10_000)
+            assert "comum dos 2 motores" in pg.inner_text("#info-desenho")
+            h1 = pg.inner_text("#resumo div:has(dt:has-text('H comum dos 2 motores')) dd")
+
+            # o outro motor: carcaça própria, a partir de O2, mesma H
+            pg.click("#btn-ir-par")
+            assert pg.input_value("#caso_id") == "MDDQ-B2"
+            assert pg.is_visible("#info-centro")
+            assert pg.input_value("#R_min") == "2586"
+            # (carcaças diferentes no par: testes da API; aqui só há uma carcaça calculável)
+            pg.wait_for_selector("#resumo dt:has-text('H comum dos 2 motores')", timeout=10_000)
+            dados = pg.evaluate("Projeto.serializar()")
+            a, b = dados["casos"]
+            assert a["par"] and a["par"] == b["par"]
+            assert (a["centro"], b["centro"]) == ("O1", "O2")
+            h2 = pg.inner_text("#resumo div:has(dt:has-text('H comum dos 2 motores')) dd")
+            assert h2 == h1  # a mesma H nos dois casos
+            pg.click("#btn-ir-par")
+            assert pg.input_value("#caso_id") == "MDDQ"
+
+            # 1 motor: desfaz o par; os dois casos continuam
+            pg.check("input[name='banco-modo'][value='1']")
+            pg.wait_for_function("!document.querySelector('#lista-casos .marca-par')")
+            assert pg.locator("#lista-casos li").count() == 2
+            assert pg.is_visible("#R2_min") and not pg.is_visible("#info-par")
+            assert erros == []
+        finally:
+            nav.close()
+
+
 def test_banco_duplo_no_navegador(url: str) -> None:
     sync = pytest.importorskip("playwright.sync_api")
     with sync.sync_playwright() as p:
@@ -813,6 +870,15 @@ def test_setups_no_navegador(url: str, tmp_path: Path) -> None:
             # o caso ativo (formulário) fica acima da lista de setups
             y_caso = pg.locator("#caso_id").bounding_box()["y"]
             assert y_caso < pg.locator("#lista-setups-layout").bounding_box()["y"]
+            # setups e carcaças recolhem com um clique (como "Dimensões")
+            for painel, lista in (
+                ("#painel-setups-layout", "#lista-setups-layout"),
+                ("#painel-carcacas", "#lista-carcacas"),
+            ):
+                pg.click(f"{painel} summary")
+                assert not pg.is_visible(lista)
+                pg.click(f"{painel} summary")
+                assert pg.is_visible(lista)
             pg.click("#btn-limpar")
             pg.click("#lista-setups-layout li[data-setup] button >> nth=0")
             assert pg.input_value("#caso_id") == "MDDL"

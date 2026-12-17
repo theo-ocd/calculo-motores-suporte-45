@@ -40,6 +40,12 @@ from tensorcad.projeto import (
 ABA_PROJETO = "PROJETO"
 ABA_ENTRADAS = "_entradas"
 NOTA_O2 = " — banco 2: R_min/R_max a partir de O2"
+
+
+def nota_par(par: str | None) -> str:
+    return f" — banco duplo com 2 motores: mesma altura do caso {par}" if par else ""
+
+
 ABA_ENTRADAS_TH = "_entradas_horizontal"  # casos do layout tubo horizontal (T6)
 TITULO = Font(bold=True, size=14)
 NEGRITO = Font(bold=True)
@@ -64,6 +70,8 @@ class EntradaPlanilha:
     setup: dict[str, Any] | None = None
     # centro dos raios R_min/R_max: "O1" ou "O2" (motor sozinho no banco 2, C5)
     centro: str = "O1"
+    # banco duplo com 2 motores: caso do outro motor (mesma altura) — opcional
+    par: str | None = None
 
 
 CAMPOS_ENTRADA = tuple(EntradaPlanilha.__dataclass_fields__)
@@ -88,6 +96,8 @@ class EntradaHorizontal:
     setup: dict[str, Any] | None = None
     # centro dos raios R_min/R_max: "O1" ou "O2" (motor sozinho no banco 2, C5)
     centro: str = "O1"
+    # banco duplo com 2 motores: caso do outro motor (mesma altura) — opcional
+    par: str | None = None
 
 
 def config_do_centro(
@@ -525,9 +535,10 @@ def escrever_aba_caso(
     banco: bd.AvaliacaoBancoDuplo | None = None,
     setup: dict[str, Any] | None = None,
     centro: str = "O1",
+    par: str | None = None,
 ) -> None:
     e = r.entrada
-    ws["A1"] = f"Caso {e.caso_id}" + (NOTA_O2 if centro == "O2" else "")
+    ws["A1"] = f"Caso {e.caso_id}" + (NOTA_O2 if centro == "O2" else "") + nota_par(par)
     ws["A1"].font = TITULO
     lin = _bloco(
         ws,
@@ -863,11 +874,19 @@ def _grafico_folgas_th(ws: Worksheet, r: th.ResultadoTH, linha: int) -> int:
 
 
 def escrever_aba_horizontal(
-    ws: Worksheet, r: th.ResultadoTH, setup: dict[str, Any] | None = None, centro: str = "O1"
+    ws: Worksheet,
+    r: th.ResultadoTH,
+    setup: dict[str, Any] | None = None,
+    centro: str = "O1",
+    caso_par: str | None = None,
 ) -> None:
     """Aba de um caso do layout tubo horizontal."""
     e, par = r.entrada, r.parametros
-    ws["A1"] = f"Caso {e.caso_id} — layout tubo horizontal" + (NOTA_O2 if centro == "O2" else "")
+    ws["A1"] = (
+        f"Caso {e.caso_id} — layout tubo horizontal"
+        + (NOTA_O2 if centro == "O2" else "")
+        + nota_par(caso_par)
+    )
     ws["A1"].font = TITULO
     lin = _bloco(
         ws,
@@ -1213,11 +1232,11 @@ def gerar_projeto(
     for e, (r, banco) in zip(entradas, resolvidos, strict=True):
         aba = wb.create_sheet(nome_aba(r.entrada.caso_id))
         escrever_aba_caso(
-            aba, r, config_do_centro(cfg, e.centro), e.ajustes, banco, e.setup, e.centro
+            aba, r, config_do_centro(cfg, e.centro), e.ajustes, banco, e.setup, e.centro, e.par
         )
     for e, rt in zip(horizontais, res_th, strict=True):
         escrever_aba_horizontal(
-            wb.create_sheet(nome_aba(rt.entrada.caso_id)), rt, e.setup, e.centro
+            wb.create_sheet(nome_aba(rt.entrada.caso_id)), rt, e.setup, e.centro, e.par
         )
     we = wb.create_sheet(ABA_ENTRADAS)
     we.append(["config", "nome", cfg.nome, "y_piso", cfg.y_piso, "x_tubo", cfg.x_tubo])

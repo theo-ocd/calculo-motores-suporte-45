@@ -21,6 +21,10 @@ jobs:
       - name: Instalar LibreOffice (recálculo da calculadora)
         if: runner.os == 'Linux'
         run: |
+          # repositório da Microsoft da imagem fora do ar (403, "no longer signed") quebra o
+          # apt-get update; nada daqui vem dele (o LibreOffice e as dependências do
+          # Chromium vêm do Ubuntu)
+          sudo rm -f /etc/apt/sources.list.d/microsoft*.list /etc/apt/sources.list.d/microsoft*.sources
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libreoffice-calc-nogui
           soffice --version
