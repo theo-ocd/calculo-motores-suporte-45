@@ -587,6 +587,26 @@ def test_banco_duplo_dois_motores_no_navegador(url: str) -> None:
             pg.wait_for_function("!document.querySelector('#lista-casos .marca-par')")
             assert pg.locator("#lista-casos li").count() == 2
             assert pg.is_visible("#R2_min") and not pg.is_visible("#info-par")
+
+            # trocar 1/2 várias vezes religa o mesmo gêmeo (não cria MDDQ-B2-2, -3...)
+            for modo in "2121":
+                pg.check(f"input[name='banco-modo'][value='{modo}']")
+            pg.check("input[name='banco-modo'][value='2']")
+            pg.wait_for_selector("#lista-casos .marca-par")
+            nomes = pg.evaluate("Projeto.serializar().casos.map((c) => c.caso_id)")
+            assert nomes == ["MDDQ", "MDDQ-B2"]
+            assert pg.locator("#lista-casos li .marca-par").count() == 2
+
+            # banco duplo é do caso: caso novo começa desligado e não muda os outros
+            pg.click("#btn-caso-novo-lista")
+            assert not pg.is_checked("#banco-duplo") and not pg.is_visible("#banco-modo")
+            pg.locator("#lista-casos li", has_text="MDDQ-B2").click()
+            assert pg.is_checked("#banco-duplo") and pg.is_visible("#info-par")
+            # desligar no par desliga os dois (o par deixa de valer)
+            pg.click("label[for='banco-duplo']")
+            pg.wait_for_function("!document.querySelector('#lista-casos .marca-par')")
+            casos = pg.evaluate("Projeto.serializar().casos")
+            assert [c["banco_duplo"] for c in casos] == [False, False, False]
             assert erros == []
         finally:
             nav.close()
@@ -641,9 +661,10 @@ def test_banco_duplo_no_navegador(url: str) -> None:
             )
             assert pg.locator("#el-raio2-0[data-status='AVISO']").count() == 1
 
-            # persiste no projeto (switch no projeto, adicionais por caso)
+            # persiste no projeto (switch e R2 por caso, v0.8.59)
             dados = pg.evaluate("Projeto.serializar()")
-            assert dados["banco_duplo"] is True
+            assert "banco_duplo" not in dados
+            assert dados["casos"][0]["banco_duplo"] is True
             assert dados["casos"][0]["R2_min"] == 2600
 
             # desligar esconde e remove o banco 2 do desenho
@@ -1018,5 +1039,66 @@ def test_tutorial_so_ilustrativo(url: str) -> None:
                 " document.querySelector('#resumo').innerText])"
             )
             assert depois == antes and pedidos == [] and erros == []
+        finally:
+            nav.close()
+
+
+def test_projeto_anterior_banco_duplo_do_projeto(url: str) -> None:
+    """Rascunho/arquivo anterior à v0.8.59 (switch no projeto): o banco duplo passa para os
+    casos com R2 ou em par; `par` sem `dois_motores` vale como 2 motores."""
+    import json
+
+    sync = pytest.importorskip("playwright.sync_api")
+    antigo = {
+        "formato": "tensorcad-projeto",
+        "versao": 1,
+        "nome": "ANTIGO",
+        "layout": "inclinado_45",
+        "cota": None,
+        "banco_duplo": True,
+        "casos": [
+            {
+                "caso_id": "COM-R2",
+                "carcaca": "180",
+                "R_min": 2086,
+                "R_max": 2161,
+                "R2_min": 2586,
+                "R2_max": 2661,
+            },
+            {"caso_id": "SIMPLES", "carcaca": "180", "R_min": 2086, "R_max": 2161},
+            {"caso_id": "A", "carcaca": "180", "R_min": 2086, "R_max": 2161, "par": "p1"},
+            {
+                "caso_id": "B",
+                "carcaca": "180",
+                "R_min": 2586,
+                "R_max": 2661,
+                "par": "p1",
+                "centro": "O2",
+            },
+        ],
+    }
+    with sync.sync_playwright() as p:
+        nav = _navegador(p)
+        try:
+            pg = nav.new_page(viewport={"width": 1500, "height": 1000})
+            erros: list[str] = []
+            pg.on("pageerror", lambda e: erros.append(str(e)))
+            pg.goto(url)
+            pg.wait_for_selector("#conexao[data-estado='ok']", timeout=10_000)
+            pg.evaluate(
+                "(t) => localStorage.setItem('tensorcad.projeto.v1', t)", json.dumps(antigo)
+            )
+            pg.reload()
+            pg.wait_for_selector("#conexao[data-estado='ok']", timeout=10_000)
+            casos = pg.evaluate("Projeto.serializar().casos")
+            assert [(c["caso_id"], c["banco_duplo"], c["dois_motores"]) for c in casos] == [
+                ("COM-R2", True, False),
+                ("SIMPLES", False, False),
+                ("A", True, True),
+                ("B", True, True),
+            ]
+            assert pg.is_checked("#banco-duplo")  # caso ativo: COM-R2
+            assert pg.locator("#lista-casos li .marca-par").count() == 2
+            assert erros == []
         finally:
             nav.close()

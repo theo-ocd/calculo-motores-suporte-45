@@ -21,14 +21,15 @@ const Projeto = (() => {
 
   function casoVazio(nome) {
     return { caso_id: nome, carcaca: primeiraCarcaca(), motor_id: null, R_min: "", R_max: "",
-      R2_min: "", R2_max: "", ajustes: { chapa: {}, motor: {} }, centro: "O1", par: null, _status: "" };
+      R2_min: "", R2_max: "", ajustes: { chapa: {}, motor: {} }, centro: "O1", par: null,
+      banco_duplo: false, dois_motores: false, _status: "" };
   }
   function horizontalVazio() {
     return { altura_tubo: "", comprimento_tubo: "", invertido: false, ativo: 0, casos: [casoVazio("th-1")] };
   }
   function novoProjeto() {
     return { formato: FORMATO, versao: VERSAO, nome: "PROJETO", layout: "inclinado_45", cota: "",
-      banco_duplo: false, ativo: 0, casos: [casoVazio("caso-1")], horizontal: horizontalVazio() };
+      ativo: 0, casos: [casoVazio("caso-1")], horizontal: horizontalVazio() };
   }
   // lista de casos da opção de layout em uso (o projeto, no 45°; p.horizontal, no tubo horizontal)
   const L = () => (p.layout === "horizontal" ? p.horizontal : p);
@@ -65,11 +66,14 @@ const Projeto = (() => {
     if (!p || carregando) return;
     p.nome = $("nome-projeto").value;
     p.cota = $("cota").value.trim();
-    p.banco_duplo = $("banco-duplo").checked;
     p.horizontal.altura_tubo = $("altura-tubo").value.trim();
     p.horizontal.comprimento_tubo = $("comprimento-tubo").value.trim();
     p.horizontal.invertido = $("motor-invertido").checked;
     const c = ativo();
+    // banco duplo é do caso; no par de 2 motores, vale para os dois
+    c.banco_duplo = $("banco-duplo").checked;
+    const gemeo = parceiro(c);
+    if (gemeo) gemeo.banco_duplo = c.banco_duplo;
     c.carcaca = $("carcaca").value;
     c.motor_id = $("motor_id").value || null;
     if (c.setup) {
@@ -92,13 +96,13 @@ const Projeto = (() => {
     carregando = true;
     $("nome-projeto").value = p.nome;
     $("cota").value = texto(p.cota);
-    $("banco-duplo").checked = Boolean(p.banco_duplo);
-    mostrarBancoDuplo();
     aplicarLayout();
     $("altura-tubo").value = texto(p.horizontal.altura_tubo);
     $("comprimento-tubo").value = texto(p.horizontal.comprimento_tubo);
     $("motor-invertido").checked = Boolean(p.horizontal.invertido);
     const c = ativo();
+    $("banco-duplo").checked = Boolean(c.banco_duplo);
+    mostrarBancoDuplo();
     $("info-centro").hidden = c.centro !== "O2";
     mostrarPar();
     $("caso_id").value = c.setup ? baseDoNome(c) : c.caso_id;
@@ -197,12 +201,15 @@ const Projeto = (() => {
   }
 
   // ---------------------------------------------------------------- banco duplo, 2 motores
-  // Dois casos ligados pela mesma marca `par`: um a partir de O1, o outro de O2, cada um
-  // com a sua carcaça; o cálculo de cada um recebe o outro e usa a mesma H.
+  // Dois casos ligados pela mesma marca `par` (o gêmeo): um a partir de O1, o outro de O2,
+  // cada um com a sua carcaça; com "2 motores", o cálculo de cada um recebe o outro e usa a
+  // mesma H. Com "1 motor" o gêmeo continua marcado, fora do par: voltar a "2 motores"
+  // religa o mesmo caso (nunca cria outro).
   const parceiro = (c) => (c && c.par ? L().casos.find((x) => x !== c && x.par === c.par) || null : null);
-  const temPar = () => Boolean(p && p.banco_duplo && parceiro(ativo()));
+  const parAtivo = (c) => (c && c.banco_duplo && c.dois_motores ? parceiro(c) : null);
+  const temPar = () => Boolean(p && parAtivo(ativo()));
   function dadosPar(c = ativo()) {
-    const o = p && p.banco_duplo ? parceiro(c) : null;
+    const o = p ? parAtivo(c) : null;
     if (!o || !o.R_min || !o.R_max) return null;
     return { caso_id: o.caso_id, carcaca: o.carcaca, motor_id: o.motor_id, R_min: o.R_min,
       R_max: o.R_max, centro: o.centro === "O2" ? "O2" : "O1", ajustes: o.ajustes };
@@ -210,7 +217,7 @@ const Projeto = (() => {
   function mostrarPar() {
     if (!p) return;
     const c = ativo();
-    const o = parceiro(c);
+    const o = parAtivo(c);
     const ligado = $("banco-duplo").checked;
     const dois = Boolean(ligado && o);
     for (const r of document.querySelectorAll("input[name='banco-modo']")) r.checked = r.value === (dois ? "2" : "1");
@@ -227,7 +234,16 @@ const Projeto = (() => {
   function doisMotores() {
     lerFormulario();
     const c = ativo();
-    if (parceiro(c)) return mostrarPar();
+    const existente = parceiro(c);
+    if (existente) {
+      // gêmeo já criado: só religa (seleção repetida não cria outro caso)
+      c.dois_motores = existente.dois_motores = true;
+      existente.banco_duplo = c.banco_duplo = true;
+      carregarNoFormulario();
+      atualizarStatusTodos();
+      aviso(`2 motores: ${c.caso_id} e ${existente.caso_id} ligados de novo, na mesma H`);
+      return;
+    }
     const marca = `par-${Date.now().toString(36)}`;
     const base = (c.setup ? baseDoNome(c) : c.caso_id) || "caso";
     const o = casoVazio(nomeLivre(`${base}-B${c.centro === "O2" ? 1 : 2}`));
@@ -237,6 +253,8 @@ const Projeto = (() => {
     o.R_min = c.R2_min || "";
     o.R_max = c.R2_max || "";
     c.par = o.par = marca;
+    c.dois_motores = o.dois_motores = true;
+    c.banco_duplo = o.banco_duplo = true;
     L().casos.splice(L().ativo + 1, 0, o);
     carregarNoFormulario();
     atualizarStatusTodos();
@@ -246,13 +264,14 @@ const Projeto = (() => {
     lerFormulario();
     const c = ativo();
     const o = parceiro(c);
-    if (!o) return mostrarPar();
-    c.par = o.par = null;
+    if (!o || !c.dois_motores) return mostrarPar();
+    c.dois_motores = o.dois_motores = false;
     carregarNoFormulario();
-    aviso(`1 motor: par desfeito; ${o.caso_id} continua como caso separado`);
+    atualizarStatusTodos();
+    aviso(`1 motor: ${o.caso_id} fica como caso separado; "2 motores" religa o mesmo caso`);
   }
   function irParaPar() {
-    const o = parceiro(ativo());
+    const o = parAtivo(ativo());
     if (o) ativar(L().casos.indexOf(o));
   }
 
@@ -272,9 +291,9 @@ const Projeto = (() => {
     const novo = novoProjeto();
     novo.nome = d.nome;
     novo.layout = d.layout;
-    novo.banco_duplo = d.casos.some((c) => c.R2_min || c.R2_max);
     novo.conjunto = d.conjunto;
-    const casos = d.casos.map((x) => ({ ...casoVazio(x.caso_id), ...x, ajustes: { chapa: {}, motor: {} }, _status: "" }));
+    const casos = d.casos.map((x) => ({ ...casoVazio(x.caso_id), ...x, ajustes: { chapa: {}, motor: {} },
+      banco_duplo: Boolean(x.R2_min || x.R2_max), _status: "" }));
     if (d.layout === "horizontal") {
       novo.horizontal.altura_tubo = texto(d.altura);
       novo.horizontal.comprimento_tubo = texto(d.comprimento_tubo);
@@ -326,7 +345,7 @@ const Projeto = (() => {
         m.title = `caso do setup ${c.setup.nome}${c.setup.sufixo}`;
         nome.append(m);
       }
-      const o = p.banco_duplo ? parceiro(c) : null;
+      const o = parAtivo(c);
       if (o) {
         const m = document.createElement("span");
         m.className = "marca-par";
@@ -367,6 +386,7 @@ const Projeto = (() => {
     lerFormulario();
     const c = copia(ativo());
     c.par = null; // a cópia não entra no par
+    c.dois_motores = false;
     if (c.setup) {
       // mantém o sufixo travado no fim do nome
       const usados = new Set(L().casos.map((x) => x.caso_id.toLowerCase()));
@@ -384,7 +404,7 @@ const Projeto = (() => {
     if (L().casos.length < 2) return;
     if (!window.confirm(`Excluir o caso "${ativo().caso_id}"?`)) return;
     const o = parceiro(ativo());
-    if (o) o.par = null; // o outro motor do par fica como caso separado
+    if (o) Object.assign(o, { par: null, dois_motores: false }); // o gêmeo fica como caso separado
     L().casos.splice(L().ativo, 1);
     L().ativo = Math.min(L().ativo, L().casos.length - 1);
     carregarNoFormulario();
@@ -412,6 +432,8 @@ const Projeto = (() => {
       setup: c.setup || null,
       centro: c.centro === "O2" ? "O2" : "O1",
       par: c.par || null,
+      banco_duplo: Boolean(c.banco_duplo),
+      dois_motores: Boolean(c.par && c.dois_motores),
     }));
   }
   function serializar() {
@@ -422,7 +444,6 @@ const Projeto = (() => {
       nome: p.nome,
       layout: p.layout,
       cota: num(p.cota),
-      banco_duplo: Boolean(p.banco_duplo),
       casos: serializarCasos(p.casos),
       horizontal: {
         altura_tubo: num(h.altura_tubo),
@@ -433,7 +454,9 @@ const Projeto = (() => {
       ...(p.conjunto ? { conjunto: p.conjunto } : {}),
     };
   }
-  function normalizarCasos(casos, prefixo) {
+  // banco duplo por caso (v0.8.59); arquivo anterior: switch do projeto, nos casos com R2
+  // ou no par (a marca `par` só existia com o par ligado)
+  function normalizarCasos(casos, prefixo, bdProjeto = false) {
     const grupo = (g) => Object.fromEntries(Object.entries(g || {}).map(([k, v]) => [k, texto(v)]));
     return casos.map((c, i) => ({
       caso_id: texto(c.caso_id) || `${prefixo}-${i + 1}`,
@@ -450,6 +473,10 @@ const Projeto = (() => {
       setup: c.setup && typeof c.setup === "object" && c.setup.sufixo ? c.setup : null,
       centro: c.centro === "O2" ? "O2" : "O1",
       par: typeof c.par === "string" && c.par ? c.par : null,
+      banco_duplo: typeof c.banco_duplo === "boolean"
+        ? c.banco_duplo
+        : Boolean(bdProjeto && (c.R2_min || c.R2_max || c.par)),
+      dois_motores: Boolean(c.par) && (typeof c.dois_motores === "boolean" ? c.dois_motores : true),
       _status: "",
     }));
   }
@@ -461,16 +488,15 @@ const Projeto = (() => {
     const layout = obj.layout ?? "inclinado_45"; // arquivos anteriores à T1: 45°
     if (!LAYOUTS.includes(layout)) throw new Error(`opção de layout desconhecida: ${layout}`);
     const h = obj.horizontal || {};
-    const casosH = Array.isArray(h.casos) && h.casos.length ? normalizarCasos(h.casos, "th") : horizontalVazio().casos;
+    const casosH = Array.isArray(h.casos) && h.casos.length ? normalizarCasos(h.casos, "th", Boolean(obj.banco_duplo)) : horizontalVazio().casos;
     return {
       formato: FORMATO,
       versao: VERSAO,
       nome: texto(obj.nome) || "PROJETO",
       layout,
       cota: texto(obj.cota),
-      banco_duplo: Boolean(obj.banco_duplo),
       ativo: indice(obj.ativo, obj.casos.length),
-      casos: normalizarCasos(obj.casos, "caso"),
+      casos: normalizarCasos(obj.casos, "caso", Boolean(obj.banco_duplo)),
       horizontal: {
         altura_tubo: texto(h.altura_tubo),
         comprimento_tubo: texto(h.comprimento_tubo),
@@ -554,7 +580,7 @@ const Projeto = (() => {
 
   async function atualizarStatusTodos() {
     const h = p.layout === "horizontal";
-    const banco = (c) => ({ ativo: p.banco_duplo && Boolean(c.R2_min || c.R2_max), R2_min: c.R2_min, R2_max: c.R2_max });
+    const banco = (c) => ({ ativo: Boolean(c.banco_duplo && (c.R2_min || c.R2_max)), R2_min: c.R2_min, R2_max: c.R2_max });
     for (const [i, c] of L().casos.entries()) {
       if (i === L().ativo) continue;
       if (!c.R_min || !c.R_max) continue;
@@ -671,6 +697,7 @@ const Projeto = (() => {
     gManual,
     definirGManual,
     lerFormulario,
+    atualizarStatusTodos: () => p && atualizarStatusTodos(),
     errosLocais,
     definirStatus,
     serializar,

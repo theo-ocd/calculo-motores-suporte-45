@@ -115,3 +115,52 @@ def test_exportar_par_mesma_h_e_nota(ctx) -> None:
     dados2, _ = api.exportar(ctx, {**projeto, "banco_duplo": False})
     wb2 = load_workbook(io.BytesIO(dados2))
     assert "mesma altura" not in wb2["B1"]["A1"].value
+
+
+def _abas(ctx, projeto: dict) -> dict[str, list]:
+    """Valores de cada aba da planilha exportada."""
+    import io
+
+    from openpyxl import load_workbook
+
+    dados, _ = api.exportar(ctx, projeto)
+    wb = load_workbook(io.BytesIO(dados))
+    return {ws.title: [c.value for r in ws.iter_rows() for c in r] for ws in wb.worksheets}
+
+
+def _tem_banco_duplo(valores: list) -> bool:
+    return "Tensionamento para banco duplo" in valores
+
+
+def test_exportar_banco_duplo_por_caso(ctx) -> None:
+    """v0.8.59: o switch do banco duplo é do caso; o do projeto só vale para arquivos
+    anteriores (casos sem o campo)."""
+    base = {"formato": api.FORMATO_PROJETO, "versao": api.VERSAO_PROJETO, "nome": "PC"}
+    r2 = {"R2_min": 2586, "R2_max": 2661}
+    casos = [
+        {**B1, "caso_id": "COM", **r2, "banco_duplo": True},
+        {**B1, "caso_id": "SEM", **r2, "banco_duplo": False},
+    ]
+    for bd_projeto in (False, True):  # o caso manda, não o projeto
+        abas = _abas(ctx, {**base, "banco_duplo": bd_projeto, "casos": casos})
+        assert _tem_banco_duplo(abas["COM"]) and not _tem_banco_duplo(abas["SEM"])
+    # arquivo anterior (sem o campo no caso): vale o switch do projeto
+    antigos = [{k: v for k, v in c.items() if k != "banco_duplo"} for c in casos]
+    abas = _abas(ctx, {**base, "banco_duplo": True, "casos": antigos})
+    assert _tem_banco_duplo(abas["COM"]) and _tem_banco_duplo(abas["SEM"])
+    abas = _abas(ctx, {**base, "banco_duplo": False, "casos": antigos})
+    assert not _tem_banco_duplo(abas["COM"]) and not _tem_banco_duplo(abas["SEM"])
+
+
+def test_exportar_par_com_um_motor_fica_separado(ctx) -> None:
+    """Gêmeo com "1 motor": continua marcado com o `par`, mas fora do par."""
+    base = {"formato": api.FORMATO_PROJETO, "versao": api.VERSAO_PROJETO, "nome": "P1"}
+    par = {"par": "p1", "banco_duplo": True}
+
+    def a1(dois: bool) -> dict:
+        casos = [{**B1, **par, "dois_motores": dois}, {**B2, **par, "dois_motores": dois}]
+        return {k: v[0] for k, v in _abas(ctx, {**base, "casos": casos}).items()}
+
+    assert "mesma altura do caso B2" in a1(True)["B1"]
+    um = a1(False)
+    assert "mesma altura" not in um["B1"] and "mesma altura" not in um["B2"]

@@ -258,3 +258,15 @@ Detalhes em `docs/setups_conjunto.md` (C7). Suposições e limites:
   informada.
 - **Versões:** a partir desta, 0.8.<número do PR> (pedido do usuário).
 
+
+### Correções pedidas após o teste da v0.8.58 (v0.8.59)
+
+- **Banco duplo por caso** e **gêmeo único** entre 1 e 2 motores: ver
+  `docs/banco_duplo.md`. Suposição: com "1 motor", o gêmeo já criado **fica** na lista
+  como caso separado (não é apagado), para religar sem perder dados; ele também entra na
+  exportação como caso separado. Se o gêmeo devesse sumir com "1 motor", mudar em
+  `umMotor` (`projeto.js`).
+- Caso 16 sem banco duplo após importar o conjunto: era R2 mal preenchido (confirmado pelo
+  usuário); nada a mudar.
+- **Tabela do conjunto:** textos longos quebram dentro da célula (observação, banco,
+  setup, R_min/R_max, cabeçalho do PDF com o aviso de Hz/polos), em vez de passar da borda.

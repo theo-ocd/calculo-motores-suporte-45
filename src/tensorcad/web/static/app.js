@@ -669,8 +669,9 @@ async function iniciar() {
     $(id).addEventListener("input", agendarCalculo);
   }
   $("banco-duplo").addEventListener("change", () => {
+    agendarCalculo(); // grava no caso ativo (e no gêmeo do par) antes de mostrar
     mostrarBancoDuplo();
-    agendarCalculo();
+    if (Projeto.parceiro()) Projeto.atualizarStatusTodos();
   });
   for (const r of document.querySelectorAll("input[name='banco-modo']")) {
     r.addEventListener("change", () => (r.value === "2" ? Projeto.doisMotores() : Projeto.umMotor()));

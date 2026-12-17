@@ -244,17 +244,6 @@
           <div><dt>Centro dos raios O1 → piso</dt><dd id="fixo-y-piso">—</dd></div>
           <div class="so-banco2" hidden><dt>O1 → O2 (y, acima)</dt><dd id="fixo-dy-banco2">—</dd></div>
         </dl>
-        <label class="switch" for="banco-duplo">
-          <input type="checkbox" id="banco-duplo" role="switch">
-          <span class="trilho" aria-hidden="true"></span>
-          <span>Tensionamento para banco duplo</span>
-        </label>
-        <fieldset id="banco-modo" class="seletor-layout so-banco2" aria-label="Motores do banco duplo" hidden>
-          <label><input type="radio" name="banco-modo" value="1" checked> 1 motor</label>
-          <label><input type="radio" name="banco-modo" value="2"> 2 motores</label>
-        </fieldset>
-        <p class="dica so-banco2" hidden>Segundo centro de arcos O2, com raios próprios. <b>1 motor</b> (uma carcaça): em cada tensão, o centro deve ficar a ≥ R1 de O1 e ≤ R2 de O2; sem esse trecho, o caso fica FORA_TENSIONAMENTO e a H recomendada passa a respeitar esse trecho. <b>2 motores</b>: um caso por motor, ligados (banco 1 a partir de O1, banco 2 a partir de O2), carcaças podendo ser diferentes; os dois ficam na mesma H (sem H informada, a que dá a maior folga aos dois).</p>
-
         <h2>Casos em memória <span id="contagem-casos" class="dica"></span></h2>
         <p class="dica">Lista do <strong id="nome-layout">tubo inclinado 45°</strong>. Cada opção de layout tem a sua.</p>
         <ul id="lista-casos" class="lista-casos" aria-label="Casos do projeto"></ul>
@@ -279,6 +268,17 @@
           <p id="aviso-setup" class="aviso-setup" hidden></p>
           <button type="button" id="btn-atualizar-setup" class="botao-mini" hidden>atualizar do setup</button>
         </div>
+        <label class="switch" for="banco-duplo">
+          <input type="checkbox" id="banco-duplo" role="switch">
+          <span class="trilho" aria-hidden="true"></span>
+          <span>Tensionamento para banco duplo (este caso)</span>
+        </label>
+        <fieldset id="banco-modo" class="seletor-layout so-banco2" aria-label="Motores do banco duplo" hidden>
+          <label><input type="radio" name="banco-modo" value="1" checked> 1 motor</label>
+          <label><input type="radio" name="banco-modo" value="2"> 2 motores</label>
+        </fieldset>
+        <p class="dica so-banco2" hidden>Vale só para o caso ativo (no par de 2 motores, para os dois). Segundo centro de arcos O2, com raios próprios. <b>1 motor</b> (uma carcaça): em cada tensão, o centro deve ficar a ≥ R1 de O1 e ≤ R2 de O2; sem esse trecho, o caso fica FORA_TENSIONAMENTO e a H recomendada passa a respeitar esse trecho. <b>2 motores</b>: um caso por motor, ligados (banco 1 a partir de O1, banco 2 a partir de O2), carcaças podendo ser diferentes; os dois ficam na mesma H (sem H informada, a que dá a maior folga aos dois). Trocar entre 1 e 2 motores usa sempre o mesmo caso gêmeo.</p>
+
         <div id="info-par" class="info-setup" hidden>
           <p id="info-par-texto"></p>
           <button type="button" id="btn-ir-par" class="botao-mini">ir para o outro motor</button>
