@@ -78,6 +78,22 @@ Pedido do usuário: com o tensionamento para banco duplo ligado, cada caso escol
   aba diz "banco duplo com 2 motores: mesma altura do caso …". O par só vale com o switch
   do banco duplo ligado.
 
+## Banco duplo por caso e gêmeo único (v0.8.59)
+
+Pedido do usuário após testar a v0.8.58:
+
+- O switch **"Tensionamento para banco duplo" é do caso ativo** (fica na seção "Caso
+  ativo"); ligar ou desligar afeta só esse caso. No par de 2 motores, vale para os dois
+  casos do par. A altura H do apoio continua do projeto.
+- **Gêmeo único:** "2 motores" cria o caso gêmeo só uma vez. "1 motor" deixa o gêmeo como
+  caso separado (continua marcado com o mesmo `par`, mas fora do par: `dois_motores`
+  falso); voltar a "2 motores" religa o mesmo gêmeo. Trocar 1/2 várias vezes não cria
+  `-B2-2`, `-B2-3`… (erro da v0.8.58). Excluir um caso do par ou duplicar não leva o par.
+- **Projeto (.json, versão 1):** cada caso ganha `banco_duplo` e `dois_motores`; o
+  `banco_duplo` do projeto deixou de ser gravado. Arquivo anterior (sem os campos no caso):
+  o switch do projeto vale para os casos com R2 ou com `par`, e `par` significa 2 motores
+  (como era). A exportação `.xlsx` segue a mesma regra.
+
 ## Fora do escopo por enquanto
 
 - Banco duplo na CLI (`caso`, `lote`).

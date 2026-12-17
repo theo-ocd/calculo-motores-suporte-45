@@ -820,9 +820,17 @@ def _vazio(caso: Any) -> bool:
     return all(c.get(k) in (None, "") for k in ("R_min", "R_max"))
 
 
-def _bd_do_caso(ativo: bool, caso: dict[str, Any]) -> dict[str, Any]:
-    """Banco duplo do caso: com o switch do projeto ligado, vale para os casos com R2
-    (mesma regra da tela; os demais são banco simples)."""
+def _bd_ligado(projeto_bd: bool, caso: dict[str, Any]) -> bool:
+    """Switch do banco duplo do caso (v0.8.59: por caso). Arquivo anterior, sem o campo no
+    caso: vale o switch do projeto."""
+    proprio = caso.get("banco_duplo")
+    return proprio if isinstance(proprio, bool) else projeto_bd
+
+
+def _bd_do_caso(projeto_bd: bool, caso: dict[str, Any]) -> dict[str, Any]:
+    """Banco duplo do caso: com o switch do caso ligado, vale se o caso tem R2
+    (mesma regra da tela; sem R2 é banco simples)."""
+    ativo = _bd_ligado(projeto_bd, caso)
     tem_r2 = any(caso.get(k) not in (None, "") for k in ("R2_min", "R2_max"))
     return {"ativo": ativo and tem_r2, "R2_min": caso.get("R2_min"), "R2_max": caso.get("R2_max")}
 
@@ -831,9 +839,11 @@ def _par_do_caso(
     bd_ativo: bool, caso: dict[str, Any], casos: list[dict[str, Any]]
 ) -> dict[str, Any] | None:
     """O outro caso do banco duplo com 2 motores (mesma marca `par`), com o switch do
-    banco duplo ligado; None se não há par."""
+    banco duplo do caso ligado e a opção "2 motores"; None se não há par ativo. O gêmeo
+    continua marcado com "1 motor" (para religar sem criar outro), mas fica fora do par.
+    Arquivo anterior, sem `dois_motores`: a marca `par` já significava par ligado."""
     marca = caso.get("par")
-    if not bd_ativo or not marca:
+    if not marca or not _bd_ligado(bd_ativo, caso) or caso.get("dois_motores") is False:
         return None
     outro = next((c for c in casos if c is not caso and c.get("par") == marca), None)
     if outro is None or _vazio(outro):
