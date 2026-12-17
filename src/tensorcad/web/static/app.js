@@ -694,13 +694,15 @@ async function iniciar() {
     $("fixo-x-tubo").textContent = fmt(s.fixos.x_tubo, 0);
     $("fixo-y-piso").textContent = fmt(s.fixos.y_piso, 0);
     $("fixo-dy-banco2").textContent = fmt(s.fixos.dy_banco2, 0);
-    definirConexao("ok", "conectado");
     estado.campos = await obter("/api/campos");
     preencherCarcacas(await obter("/api/carcacas"));
     Projeto.iniciar();
     await Setups.iniciar();
     await Conjunto.iniciar();
     Projeto.verificarSetup();
+    // "conectado" só depois de tudo carregado: antes disso o projeto ainda não existe e
+    // o que for digitado seria sobrescrito pelo Projeto.iniciar (corrida vista no CI)
+    definirConexao("ok", "conectado");
   } catch (e) {
     definirConexao("erro", "sem conexão");
     mostrarVazio(`Erro: ${e.message}`);
